@@ -33,7 +33,8 @@ Each app is split model / controller / view:
     reset [--all]                NMT reset and wait
     calibrate [STEP...]          encoder-test, bias, gain, ezero (motor turns)
 
-with `--can PORT` (default `$P4_CAN` or `can0`), `--id N` (default: the only
+with `--can PORT` (default `$P4_CAN` or `can0`) or `--ethercat NIC` (the
+EtherCAT-CAN bridge, `p4core.ethercat_bus`; needs pysoem), `--id N` (default: the only
 puck on the bus), `--fd`/`--classic`, `-y`, `-q`, `-v` and `--json`, before or
 after the command.  Exit codes: 0 ok, 1 failed, 2 usage, 3 no bus/puck,
 130 interrupted.

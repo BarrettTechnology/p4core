@@ -288,7 +288,8 @@ class Session:
     # ------------------------------------------------------------------
     def connect(self, port, fd=None, bitrate=1_000_000):
         """Connect to the CAN bus on *port* (``can0``; on Windows a PCAN or
-        CandleLight index, see can_backend.make_network).
+        CandleLight index; ``EtherCAT:<nic>`` for the EtherCAT-CAN bridge,
+        classic CAN only; see can_backend.make_network).
 
         *fd* None tries CAN FD first and falls back to classic CAN; True or
         False forces one.  Sets fd_available.  Frames go out classic until

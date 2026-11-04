@@ -32,6 +32,10 @@ try:
 except ImportError:             # pyusb / libusb not installed
     _HAS_CANDLELIGHT = False
 
+# EtherCAT: ports named 'EtherCAT:<nic>' go through the EtherCAT-CAN bridge
+# (pysoem itself is imported only when such a port is opened).
+from .ethercat_bus import is_ethercat_port, ethercat_port  # noqa: F401
+
 
 def _candlelight_present():
     """Return True if a CandleLight CANable is enumerated on USB. Returns
@@ -61,11 +65,13 @@ def iface_is_candlelight(can_device):
     On Linux this is read straight from sysfs, so it is exact even when a Peak
     PCAN is also plugged in -- only the gs_usb-backed interface reports True. On
     non-Linux platforms there is no SocketCAN interface to inspect, so fall back
-    to the USB presence probe.
+    to the USB presence probe.  An EtherCAT port is never a CANable.
 
     Used to gate the USB-level adapter reset: only a CANable exhibits the
     full-TX-buffer pathology a reset fixes, and only a CANable should be
     USB-reset (a Peak recovers on the next reconnect)."""
+    if is_ethercat_port(can_device):
+        return False
     if platform.system() != 'Linux':
         return _candlelight_present()
     try:
@@ -190,8 +196,9 @@ def probe_interface(can_device, listen_s=0.30):
     collide mid-transfer (the SDO aborts we keep catching). Catching it here, up
     front, lets the app pause and wait for the bus to free instead. Fails OPEN: any
     probe error returns ready -> we never falsely block a good bus."""
-    if platform.system() != 'Linux':
-        return True, 'ok', '', {}          # PCAN / CandleLight: nothing to sniff here
+    if platform.system() != 'Linux' or is_ethercat_port(can_device):
+        # PCAN / CandleLight / EtherCAT bridge: no SocketCAN to sniff here
+        return True, 'ok', '', {}
     dev = str(can_device)
     if dev not in list_can_interfaces():
         return (False, 'missing',
@@ -401,9 +408,27 @@ def make_network(can_device, bitrate=1_000_000, fd=False, data_bitrate=None,
     (`ip link ... dbitrate`), so only `fd` is passed to python-can there; the
     CandleLight/PCAN drivers take the data_bitrate directly. Both default off so
     callers that don't opt in stay on classic CAN.
+
+    `can_device` 'EtherCAT:<nic>' (e.g. 'EtherCAT:enp3s0') talks to the pucks
+    through the EtherCAT-CAN bridge on that network interface instead
+    (p4core.ethercat_bus; needs pysoem and raw-socket rights). The bridge is
+    classic CAN at a fixed 1 Mbit/s, so `fd` is refused and `bitrate` ignored.
     """
     system = platform.system()
     network_cls = network_cls or canopen.Network
+
+    if is_ethercat_port(can_device):
+        if fd:
+            raise ValueError('EtherCAT bridge: classic CAN only (no CAN FD)')
+        from .ethercat_bus import EtherCATBus
+        bus = EtherCATBus(can_device)
+        network = network_cls(bus=bus)
+        try:
+            network.connect()
+        except Exception:
+            bus.shutdown()
+            raise
+        return network
 
     if system == "Windows" and _candlelight_present():
         try:

@@ -16,6 +16,8 @@ dependencies = [
 
 [project.optional-dependencies]
 candlelight = ["pyusb", "libusb-package"]
+# p4core.ethercat_bus: the EtherCAT-CAN bridge (port 'EtherCAT:<nic>')
+ethercat = ["pysoem>=1.1"]
 # p4core.canbar, the GUIs' shared CAN port bar.
 gui = ["wxPython"]
 

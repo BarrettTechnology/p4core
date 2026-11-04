@@ -45,7 +45,7 @@ def default_port():
 
 
 def add_bus_options(parser, suppress=False):
-    """--can/--id/--fd/--yes/--verbose/--quiet/--json, on *parser*.
+    """--can/--ethercat/--id/--fd/--yes/--verbose/--quiet/--json, on *parser*.
 
     *suppress* leaves unset options out of the namespace entirely, which is
     how a subcommand repeats them (``app info --id 5`` as well as
@@ -55,8 +55,13 @@ def add_bus_options(parser, suppress=False):
         return argparse.SUPPRESS if suppress else value
 
     g = parser.add_argument_group('bus')
-    g.add_argument('--can', default=d(default_port()), metavar='PORT',
-                   help='CAN interface (default: $P4_CAN or can0)')
+    port = g.add_mutually_exclusive_group()
+    port.add_argument('--can', default=d(default_port()), metavar='PORT',
+                      help='CAN interface (default: $P4_CAN or can0)')
+    port.add_argument('--ethercat', default=d(None), metavar='NIC',
+                      help='EtherCAT: reach the pucks through the EtherCAT-CAN '
+                           'bridge on this network interface (e.g. enp3s0; '
+                           'needs pysoem and raw-socket rights)')
     g.add_argument('--id', type=int, dest='node_id', metavar='N',
                    default=d(None),
                    help='node ID (default: the only puck on the bus)')
@@ -146,6 +151,22 @@ class NoDevice(RuntimeError):
     pass
 
 
+def bus_port(args, parser=None):
+    """The port Session.connect takes: 'EtherCAT:<nic>' for --ethercat,
+    else --can.  --can and --ethercat together are a usage error (also when
+    one is given before the command and the other after it)."""
+    nic = getattr(args, 'ethercat', None)
+    if not nic:
+        return args.can
+    if getattr(args, 'can', None) not in (None, default_port()):
+        message = 'use --can or --ethercat, not both'
+        if parser is not None:
+            parser.error(message)
+        raise ValueError(message)
+    from .ethercat_bus import ethercat_port
+    return ethercat_port(nic)
+
+
 def resolve_node(session, node_id, reporter):
     """*node_id* if given (and on the bus), else the only puck found."""
     found = session.found_ids or session.scan()
@@ -180,13 +201,14 @@ def main(parser, argv=None, session_factory=Session, failures=(), aborts=()):
         assume_yes=args.yes, quiet=args.quiet)
     ctx = Context(args, reporter)
     session = None
+    port = bus_port(args, parser)
     try:
         if getattr(args, 'needs_bus', True):
             session = session_factory()
             try:
-                session.connect(args.can, fd=args.fd)
+                session.connect(port, fd=args.fd)
             except ConnectionError as exc:
-                raise NoDevice('cannot open {}: {}'.format(args.can, exc))
+                raise NoDevice('cannot open {}: {}'.format(port, exc))
             ctx.session = session
             if getattr(args, 'needs_node', False):
                 ctx.node_id = resolve_node(session, args.node_id, reporter)
