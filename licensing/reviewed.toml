@@ -1,0 +1,243 @@
+# Every third-party component the P4 apps bundle, with the licence it was
+# reviewed under (SPDX ids). p4core.licensing fails the build on a bundled
+# component that is not listed here, and on a licence matching `deny`
+# (unless it has an exception, "WITH ...", or a permissive alternative, "OR").
+#
+# Adding a component: run the build; it names the new ones. Then
+#   python -m p4core.licensing --workpath <PyInstaller work folder> --app x --draft
+# prints entries with a first guess at the licence. Read the licence text,
+# correct the guess and add the entry.
+
+copyright = "2025-2026 Barrett Technology, LLC"
+deny = ['A?GPL-[0-9.]+(-only|-or-later|\+)?', 'SSPL-.*', 'CC-BY-NC.*']
+
+[offer]
+holder = "Barrett Technology, LLC"
+contact = "support@barrett.com"
+
+[components]
+
+# The runtime and the bootloader
+"python".licence = "PSF-2.0"
+"pyinstaller".licence = "GPL-2.0-or-later WITH Bootloader-exception"
+"pyinstaller".note = "The bootloader's licence has an exception that allows distributing it with any program."
+
+# Python packages (build venv)
+"py:canopen".licence = "MIT"
+"py:contourpy".licence = "BSD-3-Clause"
+"py:cycler".licence = "BSD-3-Clause"
+"py:fonttools".licence = "MIT"
+"py:kiwisolver".licence = "BSD-3-Clause"
+"py:libusb-package".licence = "Apache-2.0"
+"py:matplotlib".licence = "LicenseRef-Matplotlib AND OFL-1.1 AND Bitstream-Vera"
+"py:matplotlib".note = "Matplotlib's PSF-based licence; the bundled fonts (DejaVu, STIX, Computer Modern / BaKoMa) are under their own licences, all in matplotlib's LICENSE."
+"py:numpy".licence = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0"
+"py:numpy".note = "The wheel also carries OpenBLAS (BSD-3-Clause) and the GCC Fortran and quadmath runtimes (GPL-3.0-or-later WITH GCC-exception-3.1 / LGPL-2.1-or-later); their texts are in numpy's LICENSE.txt."
+"py:packaging".licence = "Apache-2.0 OR BSD-2-Clause"
+"py:pandas".licence = "BSD-3-Clause"
+"py:pillow".licence = "MIT-CMU"
+"py:pillow".note = "The wheel also carries libjpeg-turbo, libpng, libtiff (without JBIG), libwebp, FreeType, HarfBuzz, LittleCMS, OpenJPEG, zlib, Brotli and libxcb, all permissive; their texts are in Pillow's LICENSE."
+"py:pyinstaller".licence = "GPL-2.0-or-later WITH Bootloader-exception AND Apache-2.0"
+"py:pyinstaller".note = "The bootloader and PyInstaller's runtime hooks (Apache-2.0); the bootloader's exception allows distributing it with any program."
+"py:pyparsing".licence = "MIT"
+"py:python-can".licence = "LGPL-3.0-only"
+"py:python-dateutil".licence = "Apache-2.0 AND BSD-3-Clause"
+"py:pytz".licence = "MIT"
+"py:pyusb".licence = "BSD-3-Clause"
+"py:semver".licence = "BSD-3-Clause"
+"py:setuptools".licence = "MIT"
+"py:six".licence = "MIT"
+"py:typing-extensions".licence = "PSF-2.0"
+"py:wrapt".licence = "BSD-2-Clause"
+"py:wxpython".licence = "LGPL-2.0-or-later WITH WxWindows-exception-3.1"
+"py:wxpython".note = "wxWindows Library Licence: the LGPL with an exception that allows distributing binaries under the user's own terms."
+
+# System libraries (Linux builds: the Ubuntu 20.04 builder image)
+"deb:libapparmor1".licence = "LGPL-2.1-or-later"
+"deb:libasn1-8-heimdal".licence = "BSD-3-Clause"
+"deb:libasound2".licence = "LGPL-2.1-or-later"
+"deb:libasyncns0".licence = "LGPL-2.1-or-later"
+"deb:libatk-bridge2.0-0".licence = "LGPL-2.0-or-later"
+"deb:libatk1.0-0".licence = "LGPL-2.0-or-later"
+"deb:libatspi2.0-0".licence = "LGPL-2.0-or-later"
+"deb:libblkid1".licence = "LGPL-2.1-or-later"
+"deb:libbrotli1".licence = "MIT"
+"deb:libbsd0".licence = "BSD-3-Clause AND BSD-2-Clause AND ISC"
+"deb:libcairo-gobject2".licence = "LGPL-2.1-only OR MPL-1.1"
+"deb:libcairo2".licence = "LGPL-2.1-only OR MPL-1.1"
+"deb:libcom-err2".licence = "MIT"
+"deb:libcurl4".licence = "curl"
+"deb:libdatrie1".licence = "LGPL-2.1-or-later"
+"deb:libdbus-1-3".licence = "AFL-2.1 OR GPL-2.0-or-later"
+"deb:libepoxy0".licence = "MIT"
+"deb:libexpat1".licence = "MIT"
+"deb:libffi7".licence = "MIT"
+"deb:libflac8".licence = "BSD-3-Clause"
+"deb:libfontconfig1".licence = "HPND-sell-variant"
+"deb:libfreetype6".licence = "FTL OR GPL-2.0-or-later"
+"deb:libfribidi0".licence = "LGPL-2.1-or-later"
+"deb:libgcc-s1".licence = "GPL-3.0-or-later WITH GCC-exception-3.1"
+"deb:libgcrypt20".licence = "LGPL-2.1-or-later"
+"deb:libgdk-pixbuf2.0-0".licence = "LGPL-2.1-or-later"
+"deb:libglib2.0-0".licence = "LGPL-2.1-or-later"
+"deb:libgmp10".licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+"deb:libgnutls30".licence = "LGPL-2.1-or-later"
+"deb:libgpg-error0".licence = "LGPL-2.1-or-later"
+"deb:libgraphite2-3".licence = "LGPL-2.1-or-later OR MPL-2.0 OR GPL-2.0-or-later"
+"deb:libgssapi-krb5-2".licence = "MIT-CMU"
+"deb:libgssapi3-heimdal".licence = "BSD-3-Clause"
+"deb:libgtk-3-0".licence = "LGPL-2.1-or-later"
+"deb:libharfbuzz0b".licence = "MIT"
+"deb:libhcrypto4-heimdal".licence = "BSD-3-Clause"
+"deb:libheimbase1-heimdal".licence = "BSD-3-Clause"
+"deb:libheimntlm0-heimdal".licence = "BSD-3-Clause"
+"deb:libhogweed5".licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+"deb:libhx509-5-heimdal".licence = "BSD-3-Clause"
+"deb:libice6".licence = "MIT"
+"deb:libicu66".licence = "ICU"
+"deb:libidn2-0".licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+"deb:libjbig0".licence = "GPL-2.0-or-later"
+"deb:libjbig0".note = "JBIG-KIT, pulled in by Ubuntu's libtiff5. GPL: not allowed in the apps. The builder image builds libtiff without it (local:libtiff); this entry stays so a build on a machine without that libtiff fails here, by name."
+"deb:libjpeg-turbo8".licence = "IJG AND BSD-3-Clause AND Zlib"
+"deb:libk5crypto3".licence = "MIT-CMU"
+"deb:libkeyutils1".licence = "LGPL-2.1-or-later"
+"deb:libkrb5-26-heimdal".licence = "BSD-3-Clause"
+"deb:libkrb5-3".licence = "MIT-CMU"
+"deb:libkrb5support0".licence = "MIT-CMU"
+"deb:libldap-2.4-2".licence = "OLDAP-2.8"
+"deb:liblz4-1".licence = "BSD-2-Clause"
+"deb:liblzma5".licence = "LicenseRef-public-domain"
+"deb:libmount1".licence = "LGPL-2.1-or-later"
+"deb:libnettle7".licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+"deb:libnghttp2-14".licence = "MIT"
+"deb:libnotify4".licence = "LGPL-2.1-or-later"
+"deb:libogg0".licence = "BSD-3-Clause"
+"deb:libp11-kit0".licence = "BSD-3-Clause"
+"deb:libpango-1.0-0".licence = "LGPL-2.0-or-later"
+"deb:libpangocairo-1.0-0".licence = "LGPL-2.0-or-later"
+"deb:libpangoft2-1.0-0".licence = "LGPL-2.0-or-later"
+"deb:libpcre2-32-0".licence = "BSD-3-Clause"
+"deb:libpcre2-8-0".licence = "BSD-3-Clause"
+"deb:libpcre3".licence = "BSD-3-Clause"
+"deb:libpixman-1-0".licence = "MIT"
+"deb:libpng16-16".licence = "Libpng"
+"deb:libpsl5".licence = "MIT"
+"deb:libpulse0".licence = "LGPL-2.1-or-later"
+"deb:libroken18-heimdal".licence = "BSD-3-Clause"
+"deb:librsvg2-2".licence = "LGPL-2.0-or-later"
+"deb:librsvg2-common".licence = "LGPL-2.0-or-later"
+"deb:librtmp1".licence = "LGPL-2.1-or-later"
+"deb:libsasl2-2".licence = "BSD-Attribution-HPND-disclaimer"
+"deb:libsdl2-2.0-0".licence = "Zlib"
+"deb:libsecret-1-0".licence = "LGPL-2.1-or-later"
+"deb:libselinux1".licence = "LicenseRef-public-domain"
+"deb:libsm6".licence = "MIT"
+"deb:libsndfile1".licence = "LGPL-2.1-or-later"
+"deb:libsqlite3-0".licence = "blessing"
+"deb:libssh-4".licence = "LGPL-2.1-or-later"
+"deb:libssl1.1".licence = "OpenSSL"
+"deb:libstdc++6".licence = "GPL-3.0-or-later WITH GCC-exception-3.1"
+"deb:libsystemd0".licence = "LGPL-2.1-or-later"
+"deb:libtasn1-6".licence = "LGPL-2.1-or-later"
+"deb:libthai0".licence = "LGPL-2.1-or-later"
+"deb:libtiff5".licence = "libtiff"
+"deb:libudev1".licence = "LGPL-2.1-or-later"
+"deb:libunistring2".licence = "LGPL-3.0-or-later OR GPL-2.0-or-later"
+"deb:libusb-1.0-0".licence = "LGPL-2.1-or-later"
+"deb:libuuid1".licence = "BSD-3-Clause"
+"deb:libvorbis0a".licence = "BSD-3-Clause"
+"deb:libvorbisenc2".licence = "BSD-3-Clause"
+"deb:libwebp6".licence = "BSD-3-Clause"
+"deb:libwind0-heimdal".licence = "BSD-3-Clause"
+"deb:libwrap0".licence = "TCP-wrappers"
+"deb:libx11-6".licence = "MIT"
+"deb:libxau6".licence = "MIT"
+"deb:libxcb-render0".licence = "MIT"
+"deb:libxcb-shm0".licence = "MIT"
+"deb:libxcomposite1".licence = "MIT"
+"deb:libxcursor1".licence = "MIT"
+"deb:libxdamage1".licence = "MIT"
+"deb:libxdmcp6".licence = "MIT"
+"deb:libxext6".licence = "MIT"
+"deb:libxfixes3".licence = "MIT"
+"deb:libxi6".licence = "MIT"
+"deb:libxinerama1".licence = "MIT"
+"deb:libxkbcommon0".licence = "MIT"
+"deb:libxml2".licence = "MIT"
+"deb:libxrandr2".licence = "MIT"
+"deb:libxrender1".licence = "MIT"
+"deb:libxss1".licence = "MIT"
+"deb:libxtst6".licence = "MIT"
+"deb:libxxf86vm1".licence = "MIT"
+"deb:libzstd1".licence = "BSD-3-Clause OR GPL-2.0-only"
+"deb:zlib1g".licence = "Zlib"
+
+# Built by the builder image (scripts/Dockerfile.builder, layer 4)
+[components."local:libtiff"]
+licence = "libtiff"
+version = "4.4.0 (built without JBIG)"
+paths = ["/usr/local/lib/libtiff.so"]
+copyright = "/usr/local/share/doc/libtiff/copyright"
+
+# Libraries linked into the Linux Python runtime (python-build-standalone, the
+# builder's interpreter). The Windows python.org runtime's LICENSE.txt covers
+# its own.
+[[python.includes]]
+name = "OpenSSL 3"
+licence = "Apache-2.0"
+platform = "linux"
+text = "openssl3.txt"
+
+[[python.includes]]
+name = "SQLite"
+licence = "blessing"
+platform = "linux"
+deb = "libsqlite3-0"
+
+[[python.includes]]
+name = "zlib"
+licence = "Zlib"
+platform = "linux"
+deb = "zlib1g"
+
+[[python.includes]]
+name = "bzip2"
+licence = "bzip2-1.0.6"
+platform = "linux"
+deb = "libbz2-1.0"
+
+[[python.includes]]
+name = "xz (liblzma)"
+licence = "LicenseRef-public-domain"
+platform = "linux"
+deb = "liblzma5"
+
+[[python.includes]]
+name = "libffi"
+licence = "MIT"
+platform = "linux"
+deb = "libffi7"
+
+[[python.includes]]
+name = "ncurses"
+licence = "X11"
+platform = "linux"
+deb = "libncursesw6"
+
+[[python.includes]]
+name = "libuuid (util-linux)"
+licence = "BSD-3-Clause"
+platform = "linux"
+deb = "libuuid1"
+
+[[python.includes]]
+name = "mpdecimal"
+licence = "BSD-2-Clause"
+platform = "linux"
+text = "mpdecimal.txt"
+
+[[python.includes]]
+name = "libedit"
+licence = "BSD-3-Clause"
+platform = "linux"
+text = "libedit.txt"

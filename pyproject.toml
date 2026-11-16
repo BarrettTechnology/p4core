@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "p4core"
 version = "0.1.0"
 description = "Shared CANopen, flashing, configuration and calibration layer for the P4 puck tools"
+license = {file = "LICENSE"}
 requires-python = ">=3.9"
 dependencies = [
     "canopen>=2.2",
@@ -24,8 +25,9 @@ gui = ["wxPython>=4.2"]
 
 [tool.setuptools]
 # The repository root is the package, as in p4sysid.
-package-dir = {"p4core" = ".", "p4core.actuator" = "actuator"}
-packages = ["p4core", "p4core.actuator"]
+package-dir = {"p4core" = ".", "p4core.actuator" = "actuator", "p4core.licensing" = "licensing"}
+packages = ["p4core", "p4core.actuator", "p4core.licensing"]
 
 [tool.setuptools.package-data]
 p4core = ["data/*.eds", "data/nv/*.txt", "data/templates/*.csv"]
+"p4core.licensing" = ["reviewed.toml", "texts/*.txt"]
