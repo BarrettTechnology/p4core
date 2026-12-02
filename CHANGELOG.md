@@ -7,12 +7,21 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-02
+
+### Added
+- `LICENSE` (BSD 2-Clause) and `p4core.licensing`: the third-party notices for what PyInstaller bundles into an app (Bailey, feature/licensing).
+- `guide/`: builds an app's guide PDF from Markdown, with screenshots and callouts (Bailey, feature/guide-builder).
+
 ### Changed
 - The actuator calibration no longer changes any loop gain. The friction step used to rescale the velocity Kp/Ki to each drag's J (with no prompt under a script), so repeat calibrations of one actuator left it with different gains and different performance. That rescale is now p4sysid's (pucktuner): `steps._r_friction` takes an `after_drag` hook between the drag and the Coulomb feed-forward, and p4sysid's friction step uses it.
 - The default actuator calibration (`plans.ACTUATOR`) is now steps 1-4: encoder, bias, gain, electrical zero + winding order. The new `plans.EXTENDED` adds current-sense slope and fold, runout, friction and cogging, and `PLANS['extended']` ("Extended Calibration") runs all eight. Without slope and fold, the slope and fold already on the drive are left as they are.
 - Current-sense slope and the offset fold are one step, `slope` ("Current-sense slope and fold"): the sweep, then its drive-on baseline folded into the drive-gated offset register. `fold` and `offset-fold` are aliases for it. p4sysid keeps them as two steps (Settling's prefold sits between them, and both re-run after a PWM change).
+- A failed refinement step (latency, filter_select, friction, cogging, observer, velocity/position refine, settle_ki, i_cont) no longer stops the run: it is reported, the drive keeps working on its previous value, and the next steps run. A failed identification or calibration step, a CAN fault or a failed save still stops it. On a stick-slip gearbox (P4-32 BO3518) a slipping drag stopped two of three full runs before any loop was refined.
 
 ### Fixed
+- Cogging on a stick-slip actuator: a capture that stick-slips is taken again with the velocity loop held stiffer (Kp x2, x3, x4, with Ki at least 0.07 x the stiff Kp), and the gains are restored either way.
+- `config_csv` refuses a hex value in a REAL32 cell instead of loading its bit pattern as a number.
 - A slow drag no longer trips the drive's dead-man. One drag step is a single arm, and a ramp longer than INJ_MAX_MS (5 s) let the firmware time the injection out; that read as a pull-out, and each halving of the acceleration made the ramp longer still, so the step failed "even after 2 halvings" (the 200 -> 1000 rpm step ramps 4.2 s at 20 rad/s^2). Each wait now re-arms the same target every 2.5 s (`DRAG_KEEPALIVE_S`); the firmware keeps the field's speed across the re-arm and only restarts the timer.
 
 ### Removed

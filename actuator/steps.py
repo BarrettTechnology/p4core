@@ -510,7 +510,8 @@ class Session:
                     stop = not tolerated     # ...but only a hard failure ends it
                     if tolerated:
                         # No refinement saves mid-step (filter_select's sensor-filter
-                        # Save.Single excepted, which stands); its RAM writes were put back.
+                        # Save.Single excepted, which stands), and each leaves the drive
+                        # working on failure (REFINEMENT_STEPS); the next pass saves RAM.
                         self.tolerated.append(st.key)
                         self.unsaved = unsaved_before
                     if (self.autosave and not tolerated
