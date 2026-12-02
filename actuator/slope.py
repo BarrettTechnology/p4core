@@ -417,13 +417,13 @@ def calibrate_current_slope(node, reporter=None, force_sdo=False, quick=False,
                 return int(100.0 * (level_no + k / (2.0 * n_ang)) / n_levels)
             fwd = [None] * n_ang
             for k in range(n_ang):
-                reporter.progress(pct(k), 'slope offset fwd {}/{}'.format(
-                    k + 1, n_ang))
+                # One line per current level, not per angle (it printed 112).
+                reporter.progress(pct(k), 'slope level {}/{} (fwd + rev, {} angles)'.format(
+                    level_no + 1, n_levels, n_ang) if k == 0 else None)
                 fwd[k] = read_angle(theta[k])
             rev = [None] * n_ang
             for k in range(n_ang - 1, -1, -1):
-                reporter.progress(pct(2 * n_ang - 1 - k), 'slope offset rev {}/{}'
-                                  .format(n_ang - k, n_ang))
+                reporter.progress(pct(2 * n_ang - 1 - k))
                 rev[k] = read_angle(theta[k])
             idl = [0.5 * (fwd[i][0] + rev[i][0]) for i in range(n_ang)]
             iql = [0.5 * (fwd[i][1] + rev[i][1]) for i in range(n_ang)]
