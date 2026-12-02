@@ -458,7 +458,9 @@ def wipe_nvm(session, node_id, reporter=None, backup=None, template=True,
 # ---------------------------------------------------------------------------
 #: set_id(pdo_ids=...): which PDO COB-IDs follow the node.  'follow' moves
 #: those keyed to the old node; 'predefined' also those keyed to node 127,
-#: where factory configuration ran (FM&M W5).
+#: where factory configuration ran (FM&M W5), and any other PDO still on its
+#: own predefined function code (base | some node: a stale node ID's).
+#: Cross-links (another function code) stay in either mode.
 PDO_ID_MODES = ('follow', 'predefined')
 FACTORY_ID = 127
 
@@ -477,7 +479,8 @@ def pdo_id_changes(session, node_id, new_id=None, pdo_ids='predefined'):
     require_on_bus(session, node_id)
     new_id = node_id if new_id is None else new_id
     return config_csv.pdo_cob_id_changes(
-        session.add_node(node_id), new_id, _pdo_from_ids(node_id, pdo_ids))
+        session.add_node(node_id), new_id, _pdo_from_ids(node_id, pdo_ids),
+        predefined=pdo_ids == 'predefined')
 
 
 def set_id(session, old_id, new_id, reporter=None, pdo_ids='follow'):
@@ -487,7 +490,8 @@ def set_id(session, old_id, new_id, reporter=None, pdo_ids='follow'):
     NMT-reset, wait for the puck on the new ID, then move the PDO COB-IDs
     keyed to the old node (4.3.x leaves them; 5.x moves its old predefined
     ones itself) and save them.  pdo_ids='predefined' also moves those keyed
-    to node 127, and with new_id == old_id does only that, without a reboot.
+    to node 127 or still on their own predefined function code (see
+    PDO_ID_MODES), and with new_id == old_id does only that, without a reboot.
     Returns True when the COB-IDs verified.
     """
     reporter = _reporter(reporter)
@@ -500,7 +504,7 @@ def set_id(session, old_id, new_id, reporter=None, pdo_ids='follow'):
             return True
         require_on_bus(session, old_id)
         return _remap_pdo_ids(session.add_node(old_id), old_id, from_ids,
-                              reporter)
+                              reporter, pdo_ids == 'predefined')
     require_on_bus(session, old_id)
     if new_id in session.found_ids or session.probe(new_id):
         raise OperationError('node ID {} is already in use'.format(new_id))
@@ -521,17 +525,19 @@ def set_id(session, old_id, new_id, reporter=None, pdo_ids='follow'):
         session.found_ids = sorted(
             set(session.found_ids) - {old_id} | {new_id})
     reporter.note('Node {} is now node {}'.format(old_id, new_id))
-    ok = _remap_pdo_ids(new_node, new_id, from_ids, reporter)
+    ok = _remap_pdo_ids(new_node, new_id, from_ids, reporter,
+                        pdo_ids == 'predefined')
     if was_selected:
         session.select_node(new_id)
     return ok
 
 
-def _remap_pdo_ids(node, new_id, from_ids, reporter):
+def _remap_pdo_ids(node, new_id, from_ids, reporter, predefined=False):
     def log(text):         # each move at -v (the CLI lists them first)
         (reporter.warn if 'remap' in text else reporter.detail)(text.strip())
     ok, results = config_csv.remap_pdo_cob_ids(
-        node, new_id, from_ids=from_ids, save=True, verify=True, log=log)
+        node, new_id, from_ids=from_ids, save=True, verify=True, log=log,
+        predefined=predefined)
     if not results and ok:
         reporter.note('PDO COB-IDs: nothing to move')
     elif ok:

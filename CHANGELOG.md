@@ -7,6 +7,9 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 
 ## [Unreleased]
 
+### Fixed
+- `set-id --pdo-ids predefined` now also moves a PDO that is still on its own predefined function code but names another node, e.g. node 2 with 0x205/0x185 left by a stale node ID of 5. It used to move only PDOs keyed to the node's own ID or to 127, and reported "already predefined" for the rest. Cross-links (a PDO on another function code) are still left alone, and `follow` is unchanged.
+
 ## [0.1.4] - 2026-12-02
 
 ### Added

@@ -895,18 +895,22 @@ PDO_COB_BASES = {
 _PDO_VALID_BIT = 0x80000000    # bit31: 1 = PDO invalid/disabled
 
 
-def pdo_cob_id_changes(node, new_id, from_ids):
+def pdo_cob_id_changes(node, new_id, from_ids, predefined=False):
     """The PDO COB-ID writes that would put the PDOs whose node field is in
     *from_ids* on *new_id*: [(index, current, target)], one per PDO that
     would change.  The function code becomes the predefined one and the high
     bits (bit 31 valid, bit 30 RTR) stay, so a disabled PDO stays disabled.
-    A PDO keyed to any other node is someone's configuration: left alone.
-    Raises if a COB-ID cannot be read."""
+    With *predefined*, a PDO on its own predefined function code moves
+    whatever node it names: base | 5 on node 2 is what a stale node ID
+    leaves, not a configuration.  Any other PDO keyed to another node (a
+    cross-link, e.g. a TPDO on another node's RPDO) is someone's
+    configuration: left alone.  Raises if a COB-ID cannot be read."""
     from_ids = {i & 0x7F for i in from_ids}
     changes = []
     for index, base in sorted(PDO_COB_BASES.items()):
         cur = int.from_bytes(node.sdo.upload(index, 1)[:4], 'little')
-        if (cur & 0x7F) not in from_ids:
+        own_base = (cur & 0x780) == base
+        if (cur & 0x7F) not in from_ids and not (predefined and own_base):
             continue
         target = (cur & ~0x7FF) | base | (new_id & 0x7F)
         if target != cur:
@@ -931,7 +935,7 @@ def write_cob_id(node, index, cur, target):
 
 
 def remap_pdo_cob_ids(node, new_id, old_id=None, save=True, verify=True,
-                      log=print, from_ids=None):
+                      log=print, from_ids=None, predefined=False):
     """Move a node's PDO COB-IDs to `new_id` -- the standalone equivalent of
     the config CSV's `<base> | $ID` templating, for use after a Set-ID change
     (this does NOT change the node ID itself).
@@ -943,13 +947,14 @@ def remap_pdo_cob_ids(node, new_id, old_id=None, save=True, verify=True,
       (nvsave.save_comm) commits it -- hence save=True.
 
     Only PDOs whose node field is in *from_ids* (default: {old_id}, or every
-    PDO when neither is given) move; see pdo_cob_id_changes().  Logs each
+    PDO when neither is given) move, and with *predefined* also every PDO on
+    its own predefined function code; see pdo_cob_id_changes().  Logs each
     change.  Returns (ok, results), results a list of (index, target, readback).
     """
     if from_ids is None:
         from_ids = range(128) if old_id is None else {old_id}
     try:
-        changes = pdo_cob_id_changes(node, new_id, from_ids)
+        changes = pdo_cob_id_changes(node, new_id, from_ids, predefined)
     except Exception as e:
         log("  remap: COB-ID read failed ({})".format(e))
         return False, []

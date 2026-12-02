@@ -545,6 +545,31 @@ class TestOps(unittest.TestCase):
         self.assertEqual(node.values[(0x1400, 1)], 0x20E)
         self.assertEqual(session.nmt, [(0x81, 13)])
 
+    def stale_puck(self, node_id, stale):
+        """Re-IDed from *stale* by a path that left every PDO on the old
+        node's predefined COB-IDs (node 2 with node 5's, 2026-12-02)."""
+        node = cia_cob_ids(self.puck(node_id))
+        for index, base in ops.config_csv.PDO_COB_BASES.items():
+            node.values[(index, 1)] = base | stale
+        node.values[(0x1801, 1)] = 0x300 | 22    # someone's cross-link
+        return node
+
+    def test_predefined_moves_another_nodes_predefined_ids(self):
+        session = FakeSession([self.stale_puck(2, 5)])
+        changes = ops.pdo_id_changes(session, 2)
+        self.assertEqual(len(changes), 7)
+        self.assertTrue(ops.set_id(session, 2, 2, quick(RecordingReporter()),
+                                   pdo_ids='predefined'))
+        node = session.nodes[2]
+        self.assertEqual(node.values[(0x1400, 1)], 0x202)
+        self.assertEqual(node.values[(0x1803, 1)], 0x482)
+        self.assertEqual(node.values[(0x1801, 1)], 0x316)    # cross-link kept
+
+    def test_follow_leaves_another_nodes_predefined_ids(self):
+        session = FakeSession([self.stale_puck(2, 5)])
+        ops.set_id(session, 2, 9, quick(RecordingReporter()))
+        self.assertEqual(session.nodes[9].values[(0x1400, 1)], 0x205)
+
     def test_follow_leaves_node_127s(self):
         session = FakeSession([self.factory_puck(13)])
         ops.set_id(session, 13, 14, quick(RecordingReporter()))
