@@ -643,7 +643,8 @@ def _r_fold(s):
 
 
 def _r_winding_legacy(s):
-    """Electrical zero on firmware 4.3.x: p4core's field sweep (one
+    """Electrical zero without the capture buffer (4.3.x, and 4.4.x builds
+    that predate it): p4core's field sweep (one
     revolution each way at i_cal, by SDO, no capture), written to RAM like
     the 4.5.0 step; Save stores it."""
     from p4core import calibrate, ezero
@@ -667,7 +668,10 @@ def _r_winding_legacy(s):
 
 def _r_winding(s):
     from p4core import firmware
-    if firmware.legacy(s.dev.node):
+    # By the winding test's own object check, not by version or a single probe:
+    # a field P4-37 on 4.4.0 (2026-11-04) has the new units and 0x3015,1 but no
+    # 0x3004 capture buffer, so it takes the field sweep.
+    if firmware.legacy(s.dev.node) or not s.dev.has_capture_support():
         return _r_winding_legacy(s)
     s._preflight()
     s.need('i_test', 'pole_pairs')

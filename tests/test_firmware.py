@@ -47,6 +47,18 @@ class DetectTest(unittest.TestCase):
             self.assertEqual(fw.version, version)
             self.assertFalse(fw.legacy)
 
+    def test_4_4_build_without_the_5_0_objects(self):
+        # A field P4-37 on 4.4.0 (2026-11-04): the new units (Q12.4 bias) but
+        # no capture buffer.  Below 5.0.0 features are probed, not assumed, so
+        # the electrical-zero step takes the field sweep instead of failing.
+        node = FakeNode(values={(0x100A, 0): b'4.4.0', (0x3013, 3): b'\x01'})
+        fw = firmware.detect(node)
+        self.assertEqual(fw.version, (4, 4, 0))
+        self.assertFalse(fw.legacy)                     # units: current line
+        self.assertTrue(fw.has('current_line'))
+        self.assertEqual(fw.missing('capture', 'runout', 'cogging'),
+                         ['capture', 'runout', 'cogging'])
+
     def test_cached_until_forget(self):
         node = legacy_node()
         firmware.detect(node)

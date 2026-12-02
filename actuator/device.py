@@ -1035,6 +1035,14 @@ class P4Drive:
         return (rt * 0.001) / 2.0 if rt > 0 else None
 
     # -- capture buffer -------------------------------------------------
+    def has_capture_support(self):
+        """True if _require_capture_support() would pass."""
+        try:
+            self._require_capture_support()
+        except SysidError:
+            return False
+        return True
+
     def _require_capture_support(self):
         """Refuse early, and by name, on firmware without the objects this needs.
 

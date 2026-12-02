@@ -17,10 +17,11 @@ detect() reads 0x100A once and probes one object per feature, and caches
 the answer on the node object, so a GUI can ask firmware.has(node, ...) as
 often as it likes.  Call forget() (or detect(refresh=True)) after flashing.
 
-The version decides the units (legacy()).  On 4.3.x each feature is probed
-(development builds carried some ahead of the release); every 4.4.0+ build in
-the field has them all, so there only the 4.3.x polarity object is probed (a
-4.4 development build still kept it).  An unreadable version is treated as
+The version decides the units (legacy()).  Below 5.0.0 each feature is probed:
+4.3.x development builds carried some ahead of the release, and 4.4.x builds
+have the new units without all the 5.0 objects (a field P4-37 on 4.4.0 has no
+capture buffer).  From 5.0.0 every feature is taken as present and only the
+4.3.x polarity object is probed.  An unreadable version is treated as
 the current line unless the drive has 0x3013,3 and no capture objects.
 """
 
@@ -35,6 +36,11 @@ from .flash import read_version
 
 #: The first version with the 5.0.0 units (mOhm/uH, Q12.4 bias, 0x607E ...).
 CURRENT_LINE = (4, 4, 0)
+#: The first version where every FEATURES object can be taken for granted.
+#: 4.4.x has the new units but not all the 5.0 objects (a P4-37 on 4.4.0,
+#: 2026-11-04: Q12.4 bias, yet no 0x3004/0x3015 capture), so below this each
+#: feature is probed.
+FULL_FEATURES = (5, 0, 0)
 #: The release users are told to update to.
 RECOMMENDED = '5.0.0'
 
@@ -138,7 +144,7 @@ def detect(node, refresh=False):
     if isinstance(fw, Firmware) and not refresh:
         return fw
     version, text = _version(node)
-    if version is not None and version >= CURRENT_LINE:
+    if version is not None and version >= FULL_FEATURES:
         probed = ('legacy_polarity',)
     elif version is not None:
         probed = [name for name, f in FEATURES.items() if f.probe is not None]
@@ -146,10 +152,12 @@ def detect(node, refresh=False):
         probed = ('legacy_polarity', 'capture')
     features = frozenset(name for name in probed if _probe(node, *FEATURES[name].probe))
     fw = Firmware(version, text, features)
-    if not fw.legacy:
+    if version is not None and version >= FULL_FEATURES:
         assumed = (name for name, f in FEATURES.items()
                    if f.probe is not None and name != 'legacy_polarity')
-        fw = fw._replace(features=features | set(assumed) | {'current_line'})
+        fw = fw._replace(features=features | set(assumed))
+    if not fw.legacy:
+        fw = fw._replace(features=fw.features | {'current_line'})
     try:
         setattr(node, _ATTR, fw)
     except AttributeError:                # a node that takes no attributes
