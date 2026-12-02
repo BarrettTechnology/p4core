@@ -1,0 +1,8 @@
+OpenSSL 3 (linked into the Python runtime's ssl and hashlib modules)
+
+Copyright (c) 1998-2025 The OpenSSL Project Authors
+Copyright (c) 1995-1998 Eric A. Young, Tim J. Hudson
+All rights reserved.
+
+Licensed under the Apache License, Version 2.0; the full text is in the
+appendix ("Apache-2.0").
