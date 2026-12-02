@@ -348,7 +348,50 @@ def make_bus(**kw):
     return bus, transport
 
 
+class TestPortNames(unittest.TestCase):
+
+    def test_short_name_and_old_saved_ports(self):
+        self.assertEqual(eb.ethercat_port('enp0s31f6'), 'ECAT:enp0s31f6')
+        for port in ('ECAT:enp0s31f6', 'EtherCAT:enp0s31f6', ' ecat:enp0s31f6 '):
+            self.assertTrue(eb.is_ethercat_port(port))
+            self.assertEqual(eb.nic_of(port), 'enp0s31f6')
+        self.assertFalse(eb.is_ethercat_port('can0'))
+
+
 class TestEtherCATBus(unittest.TestCase):
+
+    def test_sync_frames_coalesce_into_the_sync_handshake(self):
+        # A cyclic SYNC sender must not fill the frame queue (2026-11-04: the
+        # ADC monitor's 0x080 broadcast task wedged the GUI behind a stalled bridge).
+        bus, t = make_bus()
+        try:
+            t.bridge.can_running = False                     # nothing drains
+            for _ in range(1000):
+                bus.send(can.Message(arbitration_id=0x080, dlc=0, is_extended_id=False))
+            self.assertEqual(len(bus._proto.txq), 0)
+            t.bridge.can_running = True
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline and not any(
+                    f.cob_id == 0x080 for f in t.bridge.wire):
+                time.sleep(0.01)
+            syncs = [f for f in t.bridge.wire if f.cob_id == 0x080]
+            self.assertTrue(syncs)
+            self.assertLess(len(syncs), 10)                  # coalesced, not 1000
+        finally:
+            bus.shutdown()
+
+    def test_send_waits_then_reports_a_stalled_bridge(self):
+        bus, t = make_bus()
+        try:
+            t.bridge.can_running = False
+            msg = can.Message(arbitration_id=0x601, data=[0x40, 0, 0x10, 0, 0, 0, 0, 0],
+                              is_extended_id=False)
+            # The bridge takes a few batches into its own queue first; then ours fills.
+            with self.assertRaisesRegex(can.CanOperationError, 'not draining'):
+                for _ in range(eb.EtherCATBus.MAX_QUEUE + 200):
+                    bus.send(msg, timeout=0.05)
+        finally:
+            bus.shutdown()
 
     def test_send_and_receive(self):
         bus, t = make_bus()
@@ -655,7 +698,7 @@ class TestBackendAndCli(unittest.TestCase):
         p = self.parser()
         for argv in (['--ethercat', 'enp3s0', 'info'], ['info', '--ethercat', 'enp3s0']):
             a = p.parse_args(argv)
-            self.assertEqual(cli.bus_port(a), 'EtherCAT:enp3s0')
+            self.assertEqual(cli.bus_port(a), 'ECAT:enp3s0')
         a = p.parse_args(['--can', 'can2', 'info'])
         self.assertEqual(cli.bus_port(a), 'can2')
 
@@ -683,7 +726,7 @@ class TestBackendAndCli(unittest.TestCase):
             code = cli.main(self.parser(), ['-q', '--ethercat', 'enp3s0', 'scan'],
                             session_factory=NoBus)
         self.assertEqual(code, cli.EXIT_NO_DEVICE)
-        self.assertEqual(ports, [('EtherCAT:enp3s0', None)])
+        self.assertEqual(ports, [('ECAT:enp3s0', None)])
 
 
 class TestNics(unittest.TestCase):

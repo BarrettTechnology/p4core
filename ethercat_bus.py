@@ -23,7 +23,7 @@ Layers, bottom up:
 * :class:`EtherCATBus`, which runs the cycle on a background thread
   (1 ms by default) and turns frames into ``can.Message`` objects.
 
-A port string ``EtherCAT:<nic>`` (e.g. ``EtherCAT:enp3s0``) selects this
+A port string ``ECAT:<nic>`` (e.g. ``ECAT:enp3s0``; ``EtherCAT:<nic>`` also accepted) selects this
 path in ``can_backend.make_network``; ``--ethercat <nic>`` on the command
 line builds it.
 
@@ -79,7 +79,10 @@ STATE_NAMES = {STATE_NONE: 'NONE', STATE_INIT: 'INIT', STATE_PREOP: 'PREOP',
                STATE_BOOT: 'BOOT', STATE_SAFEOP: 'SAFEOP', STATE_OP: 'OP'}
 
 #: The port string prefix that selects EtherCAT (case-insensitive).
-PORT_PREFIX = 'EtherCAT:'
+#: Port strings: 'ECAT:<nic>' (short, for the GUI's narrow CAN Port choice).
+#: 'EtherCAT:<nic>', from older saved settings, is still accepted.
+PORT_PREFIX = 'ECAT:'
+PORT_PREFIXES = ('ECAT:', 'EtherCAT:')
 
 Frame = collections.namedtuple('Frame', 'cob_id dlc flags data')
 Frame.__doc__ = """One CAN slot: 11-bit cob_id, dlc 0..8, flags (bit0 RTR),
@@ -93,19 +96,23 @@ Inputs = collections.namedtuple(
 
 
 def is_ethercat_port(port):
-    """True if *port* is an ``EtherCAT:<nic>`` port string."""
+    """True if *port* is an ``ECAT:<nic>`` (or ``EtherCAT:<nic>``) port string."""
     return (isinstance(port, str)
-            and port.strip().lower().startswith(PORT_PREFIX.lower()))
+            and any(port.strip().lower().startswith(p.lower()) for p in PORT_PREFIXES))
 
 
 def ethercat_port(nic):
-    """The port string for *nic*, e.g. ``EtherCAT:enp3s0``."""
+    """The port string for *nic*, e.g. ``ECAT:enp3s0``."""
     return PORT_PREFIX + nic
 
 
 def nic_of(port):
-    """The NIC name in an ``EtherCAT:<nic>`` port string."""
-    return port.strip()[len(PORT_PREFIX):].strip()
+    """The NIC name in an ``ECAT:<nic>`` (or ``EtherCAT:<nic>``) port string."""
+    port = port.strip()
+    for p in PORT_PREFIXES:
+        if port.lower().startswith(p.lower()):
+            return port[len(p):].strip()
+    return port
 
 
 def state_name(state):
@@ -211,8 +218,10 @@ class BridgeMaster:
         self.txq.append(frame)
 
     def request_sync(self):
-        """Have the bridge send one SYNC (after this cycle's frames)."""
-        self._syncs_wanted += 1
+        """Have the bridge send one SYNC (after this cycle's frames).  Requests
+        coalesce: SYNCs asked for faster than the bridge can emit them (one per
+        acknowledged cycle) collapse into one, like a timer that skips ticks."""
+        self._syncs_wanted = 1
 
     @property
     def idle(self):
@@ -504,8 +513,12 @@ class EtherCATBus(can.BusABC):
     per acknowledged cycle; ``request_sync()`` sends a single one.
     """
 
-    #: Frames waiting on the host side before send() reports a full buffer.
-    MAX_QUEUE = 4096
+    #: Frames waiting on the host side before send() blocks.  The bridge drains
+    #: at most 4 per cycle (~4000/s), so a full queue means it is behind by a
+    #: quarter second, or not draining at all (CAN side stalled).
+    MAX_QUEUE = 256
+    #: How long send() waits for room when called with timeout=None.
+    SEND_TIMEOUT = 1.0
     #: Cycles between AL-state checks in OP (10 when not in OP).
     STATE_POLL_CYCLES = 100
 
@@ -610,11 +623,30 @@ class EtherCATBus(can.BusABC):
         frame = Frame(msg.arbitration_id, msg.dlc,
                       FLAG_RTR if msg.is_remote_frame else 0,
                       b'' if msg.is_remote_frame else bytes(msg.data))
-        with self._lock:
-            if len(self._proto.txq) >= self.MAX_QUEUE:
+        # CANopen SYNC (0x080, no data) goes through the bridge's own SYNC
+        # handshake instead of the frame queue: a cyclic SYNC sender (python-can's
+        # broadcast manager) then can't flood the queue, it just coalesces.
+        if frame.cob_id == 0x080 and frame.dlc == 0 and not frame.flags:
+            self.request_sync()
+            return
+        deadline = time.monotonic() + (self.SEND_TIMEOUT if timeout is None else timeout)
+        while True:
+            with self._lock:
+                if len(self._proto.txq) < self.MAX_QUEUE:
+                    self._proto.queue(frame)
+                    return
+                last = self._proto.last
+            if self._fatal:
+                raise can.CanOperationError('EtherCAT link lost: ' + self._fatal)
+            if time.monotonic() >= deadline:
+                detail = ''
+                if last is not None:
+                    detail = ' (bridge CAN status 0x{:02X}, TEC {}, REC {}, pending {})'.format(
+                        last.can_status, last.tec, last.rec, last.rx_pending)
                 raise can.CanOperationError(
-                    'EtherCAT bridge: transmit buffer full')
-            self._proto.queue(frame)
+                    'EtherCAT bridge not draining its transmit queue: CAN side '
+                    'stalled or bus saturated' + detail)
+            time.sleep(self.cycle_s)
 
     def _recv_internal(self, timeout):
         deadline = None if timeout is None else time.monotonic() + timeout
