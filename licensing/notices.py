@@ -9,7 +9,8 @@ archive (PYZ-00.toc) is traced to the component it came from:
                 lists its paths, version and licence file)
   python        the CPython runtime and standard library
   pyinstaller   the bootloader (the app executable)
-  own code      the app's repo (the app, p4core, p4sysid): Barrett's LICENSE
+  own code      the app's repo (the app, p4core, p4sysid), also when they are
+                pip-installed in the build venv: Barrett's LICENSE
 
 Each component must be in reviewed.toml with the licence it was reviewed
 under. The build fails on a component that is not, on a licence text that
@@ -103,6 +104,14 @@ class Tracer:
         self.local = [(norm(p), name) for name, e in components.items()
                       if name.startswith("local:") for p in e["paths"]]
         self.repo = norm(repo)
+        # The app and the libraries, when pip-installed into the build venv
+        # (the Windows build) rather than imported from the repo: own code too.
+        self.own = {"p4core", "p4sysid"}
+        pyproject = Path(repo) / "pyproject.toml"
+        if pyproject.is_file():
+            name = tomllib.loads(pyproject.read_text()).get("project", {}).get("name")
+            if name:
+                self.own.add(canonical(name))
         self.python_root = norm(sys.base_prefix)
         self.dist_files = {}
         self.dists = {}
@@ -118,7 +127,8 @@ class Tracer:
     def component(self, src):
         p = norm(src)
         if p in self.dist_files:
-            return "py:" + self.dist_files[p]
+            dist = self.dist_files[p]
+            return None if dist in self.own else "py:" + dist
         if under(p, self.workpath):
             # the bootloader is the app executable; base_library.zip is stdlib
             return "python" if p.endswith("base_library.zip") else "pyinstaller"
