@@ -7,6 +7,11 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-03
+
+### Changed
+- `data/puck4.eds` is the firmware 5.0.10 EDS (header only; the objects and the NV list are as 5.0.9).
+
 ### Fixed
 - `set-id --pdo-ids predefined` now also moves a PDO that is still on its own predefined function code but names another node, e.g. node 2 with 0x205/0x185 left by a stale node ID of 5. It used to move only PDOs keyed to the node's own ID or to 127, and reported "already predefined" for the rest. Cross-links (a PDO on another function code) are still left alone, and `follow` is unchanged.
 

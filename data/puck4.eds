@@ -3,12 +3,12 @@ FileName=puck4.eds
 FileVersion=5
 FileRevision=0
 EDSVersion=4.0
-Description=Barrett Puck 4 PMSM motor controller (firmware 5.0.9)
-CreationTime=02:53PM
-CreationDate=11-20-2026
+Description=Barrett Puck 4 PMSM motor controller (firmware 5.0.10)
+CreationTime=04:26PM
+CreationDate=12-02-2026
 CreatedBy=scripts/gen_eds.py
-ModificationTime=02:53PM
-ModificationDate=11-20-2026
+ModificationTime=04:26PM
+ModificationDate=12-02-2026
 ModifiedBy=scripts/gen_eds.py
 
 [DeviceInfo]
