@@ -328,7 +328,8 @@ def page_html(meta, blocks, n, total, shots_dir):
             menu = next((m for m in d.get('menus', []) if m['label'] == label), {'items': []})
             current_fig = {'html': menu_html(d, label), 'items': [], 'd': d, 'what': 'the {} menu'.format(label),
                            'anchors': {'item:' + it['label'] for it in menu['items'] if not it.get('sep')}
-                           | {'item:' + sub['label'] for it in menu['items'] for sub in it.get('items', [])}}
+                           | {'item:' + sub['label'] for it in menu['items'] for sub in it.get('items', [])
+                              if not sub.get('sep')}}
             figs.append(current_fig)
             close_panel()
             body.append('<div class="row">')
