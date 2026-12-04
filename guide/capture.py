@@ -114,15 +114,17 @@ def _grab(f, path):
     # GTK draws a window without focus in its faded 'backdrop' style: raise and focus it first
     f.Raise()
     f.SetFocus()
+    # Yield, not SafeYield: SafeYield disables every window while it runs, the pending paints draw
+    # the controls greyed out, and the blit below copies them that way
     for _ in range(10):
-        wx.SafeYield()
+        wx.GetApp().Yield(True)
         if f.IsActive():
             break
         time.sleep(0.05)
     if not f.IsActive():
         _log('warning: the window is not active (another window has focus): the capture may look faded')
     f.Update()
-    wx.SafeYield()
+    wx.GetApp().Yield(True)
     w, h = f.GetClientSize()
     bmp = wx.Bitmap(w, h)
     mdc = wx.MemoryDC(bmp)
