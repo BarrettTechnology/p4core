@@ -108,9 +108,14 @@ class Alone(unittest.TestCase):
             plans.expand(['ab', 'nonsense'])
 
     def test_current_firmware_runs_every_step(self):
+        # A K64 runs them all; an STM32 has no output encoder (0x3033).
+        k64 = current_node()
+        k64.values[(0x3033, 1)] = b'\0'
+        self.assertEqual(plans.available_keys(k64, plans.ACTUATOR_ALL),
+                         plans.ACTUATOR_ALL)
         self.assertEqual(plans.available_keys(current_node(),
                                               plans.ACTUATOR_ALL),
-                         plans.ACTUATOR_ALL)
+                         tuple(k for k in plans.ACTUATOR_ALL if k != 'output'))
 
     def test_legacy_firmware_runs_the_board_steps(self):
         node = legacy_node()

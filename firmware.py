@@ -61,6 +61,8 @@ FEATURES = collections.OrderedDict([
     # Came within the 5.0 line: probed there too (ALWAYS_PROBED).
     ('observer_ff', Feature((0x3013, 15), 'the velocity observer corner and torque ff (0x3013,14-15)')),
     ('nvm_wipe', Feature((0x1011, 5), 'restoring manufacturer NV (0x1011,5)')),
+    # K64 only (no 0x3033 rows on an STM32): probed on every firmware.
+    ('output_encoder', Feature((0x3033, 1), 'the external / output-side encoder (0x3033, K64)')),
     # Derived, not probed: the 5.0.0 units and CSV layout (not legacy).
     ('current_line', Feature(None, 'the 5.0.0 units and configuration layout')),
 ])
@@ -113,7 +115,7 @@ class Firmware(collections.namedtuple('Firmware', 'version text features')):
 
 _ATTR = '_p4_firmware'
 #: Probed whatever the version says: not implied by CURRENT_LINE.
-ALWAYS_PROBED = ('legacy_polarity', 'observer_ff', 'nvm_wipe')
+ALWAYS_PROBED = ('legacy_polarity', 'observer_ff', 'nvm_wipe', 'output_encoder')
 
 
 def _probe(node, index, sub):

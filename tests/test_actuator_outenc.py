@@ -175,7 +175,7 @@ class TestStep(unittest.TestCase):
                         steps.STEP_KEYS.index('output'))
         self.assertIn('output', plans.EXTENDED)
         self.assertIn('output', prereqs.DEPS)
-        self.assertEqual((), steps.NEEDS['output'])
+        self.assertEqual(('output_encoder',), steps.NEEDS['output'])
 
     def test_present(self):
         class Dev:

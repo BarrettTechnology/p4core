@@ -1198,7 +1198,7 @@ NEEDS = {
     'export': ('current_line',),
     'slope': _CAPTURE + ('isense_slope',),
     'runout': _CAPTURE + ('runout',),
-    'output': (),
+    'output': ('output_encoder',),
     'friction': _CAPTURE,
     'cogging': _CAPTURE + ('cogging',),
 }

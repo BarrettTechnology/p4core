@@ -19,6 +19,7 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 - The NV backup list has the output-encoder rows (0x3033,11-17), the A/B cross-check window (0x3036,5) and the velocity source (0x606A).
 - K64 templates (P4-16, P4-37, P4-37-1323) carry the external-encoder, output-encoder and A/B rows (`config_csv.K64_ROWS`). They are `OPTIONAL_ROWS`, so older K64 firmware gets a note, not an error.
 - The output zero and travel arc (0x3033,11/16/17) are `BOARD_CALIBRATION`: no template carries them.
+- The step is hidden where the firmware has no 0x3033 (STM32, 4.3.x): `firmware` feature `output_encoder`, probed on every firmware.
 
 ### Changed
 - Chip code 3 is an external MA900B (`config_csv.ENC_CHIPS`, `encfilter.CHIPS`). The encoder filter step leaves its 0x3013,6 alone: the firmware never writes the filter of an external sensor.
