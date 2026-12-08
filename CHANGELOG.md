@@ -7,6 +7,22 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 
 ## [Unreleased]
 
+### Added
+- K64 external and output-side encoders (stm32 encoder plan step 7):
+  - `actuator.outenc` reads and sets the output encoder (0x3033,1 = 2: RAIK045 / RAIK060 on the output shaft).
+  - A new extended step, `output`, runs after the runout table:
+    - It checks that the sensor reads. A RAIK060 that reports nE low has not been self-calibrated, and the step says so.
+    - It checks the ratio and direction with PP moves that compare 0x60E4,1 with the motor's own travel. A reversed direction is corrected in 0x3033,12; a wrong 0x6091 fails the step.
+    - It measures the backlash and suggests a deviation window.
+    - On request, it records the zero and travel arc from a hand move with the drive off.
+  - The firmware reads these settings at boot, so a change takes effect after the next boot.
+- The NV backup list has the output-encoder rows (0x3033,11-17), the A/B cross-check window (0x3036,5) and the velocity source (0x606A).
+- K64 templates (P4-16, P4-37, P4-37-1323) carry the external-encoder, output-encoder and A/B rows (`config_csv.K64_ROWS`). They are `OPTIONAL_ROWS`, so older K64 firmware gets a note, not an error.
+- The output zero and travel arc (0x3033,11/16/17) are `BOARD_CALIBRATION`: no template carries them.
+
+### Changed
+- Chip code 3 is an external MA900B (`config_csv.ENC_CHIPS`, `encfilter.CHIPS`). The encoder filter step leaves its 0x3013,6 alone: the firmware never writes the filter of an external sensor.
+
 ## [0.1.5] - 2026-12-03
 
 ### Changed

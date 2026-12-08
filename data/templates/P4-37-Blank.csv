@@ -191,5 +191,16 @@ Encoder type,,0x3013,4,UNSIGNED8,0
 Encoder latency fixed-time part (us),,0x3013,5,INTEGER16,-34 # signed: the firmware default (measured on a P4-42) which the encoder latency step trims
 Velocity observer corner (Hz),,0x3013,14,UNSIGNED16,300 # p4sysid observer
 Velocity observer torque feed-forward (%),,0x3013,15,UNSIGNED16,0 # 0 off; of q/J (p4sysid observer)
+External encoder source,,0x3033,1,UNSIGNED8,0 # K64: 0 on-board; 1 external motor sensor; 2 output-side absolute (docs/ExternalEncoder.md)
+External encoder protocol,,0x3033,2,UNSIGNED8,0 # 0 MA900B / 1 MA7xx frame (source 1); 2 RAIK045 / 4 RAIK060 (source 2)
+External encoder chip select,,0x3033,3,UNSIGNED8,0
+External encoder angle bits,,0x3033,4,UNSIGNED8,0 # protocol 1 only; 0 = 16
+External encoder SPI clock (kHz),,0x3033,5,UNSIGNED16,0 # 0 = the protocol's maximum
+Output encoder direction,,0x3033,12,UNSIGNED8,0 # 1 = counts down with 0x6064 (the output step checks it)
+Output encoder blend corner (0.01 Hz),,0x3033,13,UNSIGNED16,0 # 0 = boot alignment only
+Output encoder deviation window (cts),,0x3033,14,UNSIGNED32,0 # 0 = no deviation fault
+Output encoder deviation time (ms),,0x3033,15,UNSIGNED16,0
+A/B cross-check window (cts),,0x3036,5,UNSIGNED16,0 # 0 = off
+Velocity sensor selection code,,0x606A,0,UNSIGNED16,0 # 0 SPI observer; 0x8000 the on-board A/B count
 
 User polarity (0xC0 inverts),,0x607E,0,UNSIGNED8,0x00

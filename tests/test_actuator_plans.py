@@ -15,7 +15,7 @@ from p4core.tests.fake import current_node, legacy_node          # noqa: E402
 # p4sysid registers its steps into the same tables; without it these are
 # the actuator steps alone.
 ALONE = ('encoder', 'bias', 'gain', 'winding', 'slope', 'runout',
-         'friction', 'cogging', 'save', 'export')
+         'output', 'friction', 'cogging', 'save', 'export')
 
 
 def _alone(test):
@@ -61,16 +61,16 @@ class Alone(unittest.TestCase):
                for _, stage, st in plans.numbered(plans.ACTUATOR_ALL)]
         self.assertEqual(got, [('encoder', 1), ('bias', 1), ('gain', 2),
                                ('winding', 3), ('slope', 3),
-                               ('runout', 4), ('friction', 4),
+                               ('runout', 4), ('output', 4), ('friction', 4),
                                ('cogging', 4)])
 
     def test_default_is_the_first_four_numbered_steps(self):
-        # The menus number the default 1-4 and the extended steps 5-8, both
+        # The menus number the default 1-4 and the extended steps 5-9, both
         # by stage and in run order.
         self.assertEqual(plans.ACTUATOR,
                          ('encoder', 'bias', 'gain', 'winding'))
         self.assertEqual(plans.EXTENDED,
-                         ('slope', 'runout', 'friction', 'cogging'))
+                         ('slope', 'runout', 'output', 'friction', 'cogging'))
         self.assertEqual(plans.title('slope'), 'Current-sense slope and fold')
         self.assertEqual(plans.canonical('fold'), 'slope')
         self.assertEqual(plans.run_order(plans.ACTUATOR_ALL),

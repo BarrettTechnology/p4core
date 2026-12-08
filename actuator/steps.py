@@ -131,6 +131,11 @@ def _p_runout(dev):
                                 'none')
 
 
+def _p_output(dev):
+    from . import outenc
+    return outenc.describe(outenc.read_status(dev.node))
+
+
 def _p_friction(dev):
     out = 'J {:.3f} g.cm^2'.format(float(_cal(dev, 'j')) / 32768.0)
     f = read_friction(dev.node)
@@ -579,6 +584,10 @@ def _encoder_filter(s):
         s.rep.check('Encoder filter', True, p['reason'])
         return p, 'filter {} (encoder not known)'.format(
             encfilter._hex(p['current']))
+    if p['lag_deg'] is None:      # an external sensor: its filter is not ours
+        s.rep.check('Encoder filter', True, p['reason'])
+        return p, 'filter {} ({})'.format(encfilter._hex(p['current']),
+                                          p['encoder'])
     detail = '{} {}: {} = {:#04x}, {}; {:.1f} deg at {:.0f} Hz'.format(
         p['model'], p['encoder'], p['label'], p['target'], p['reason'],
         p['lag_deg'], encfilter.CROSSOVER_HZ)
@@ -852,6 +861,140 @@ def _r_runout(s):
     return detail
 
 
+#: Motor speed of the output step's PP moves, rpm (a quarter of 0x6080 when
+#: that is lower), and the ramp to it, s.
+OUTPUT_MOVE_RPM = 300.0
+OUTPUT_RAMP_S = 0.2
+OUTPUT_MOVE_TIMEOUT_S = 5.0
+OUTPUT_SETTLE_S = 0.3
+#: How long the travel is recorded by hand, and how often it is read.
+OUTPUT_HAND_S = 20.0
+OUTPUT_HAND_HZ = 20.0
+
+
+def _output_pp(s, target, tolerance):
+    """One PP move of the motor to *target* (0x6064 counts) and the settle."""
+    steptest.write(s.dev, 'target_position', target)
+    steptest.write(s.dev, 'controlword', 0x3F)
+    end = time.monotonic() + OUTPUT_MOVE_TIMEOUT_S
+    while abs(steptest.read(s.dev, 'position') - target) > tolerance:
+        if time.monotonic() > end:
+            raise StepFailed('the PP move to {} did not arrive (at {})'.format(
+                target, steptest.read(s.dev, 'position')))
+        steptest._sleep(s.dev, 0.02)
+    steptest.write(s.dev, 'controlword', 0x0F)
+    steptest._sleep(s.dev, OUTPUT_SETTLE_S)
+
+
+def _output_moves(s, st):
+    """Ratio, direction and backlash from three PP moves: a preload in +,
+    MOVE_DEG in + (the ratio, both ends approached the same way), MOVE_DEG
+    back (the backlash: the same place from the other side), then the
+    preload back.  Returns (quotient, backlash 0x6064 counts)."""
+    from . import outenc
+    node = s.dev.node
+    per_deg = outenc.motor_counts_per_output_deg(st['gear'])
+    cts = max(int(round(outenc.MOVE_DEG * per_deg)), 64)
+    pre = max(int(round(outenc.PRELOAD_FRACTION * cts)), 16)
+    rpm = OUTPUT_MOVE_RPM
+    try:
+        top = steptest.read(s.dev, 'max_velocity')
+        if top:
+            rpm = min(rpm, top / 4.0)
+    except Exception:
+        pass
+    vmax = rpm * outenc.MOTOR_CTS / 60.0
+    steptest.write(s.dev, 'profile_velocity', vmax)
+    steptest.write(s.dev, 'profile_accel', vmax / OUTPUT_RAMP_S)
+    steptest.write(s.dev, 'profile_decel', vmax / OUTPUT_RAMP_S)
+    tol = max(2, cts // 200)
+    try:
+        steptest._enable(s.dev, steptest.MODE_PP)
+        steptest._sleep(s.dev, 0.2)
+        p0 = steptest.read(s.dev, 'position')
+        _output_pp(s, p0 + pre, tol)
+        a = outenc.read_settled(node)
+        _output_pp(s, p0 + pre + cts, tol)
+        b = outenc.read_settled(node)
+        _output_pp(s, p0 + pre, tol)
+        c = outenc.read_settled(node)
+        _output_pp(s, p0, tol)
+    finally:
+        steptest._stop(s.dev)
+    q = outenc.quotient(b[0] - a[0], b[1] - a[1])
+    return q, c[1] - a[1]
+
+
+def _output_travel(s):
+    """The raw output count while the user moves the joint through its
+    travel, drive off."""
+    from . import outenc
+    s.log('output: move the joint by hand through its whole travel, end to '
+          'end, in the next {:.0f} s'.format(OUTPUT_HAND_S))
+    samples = []
+    end = time.monotonic() + OUTPUT_HAND_S
+    while time.monotonic() < end:
+        samples.append(outenc._up(s.dev.node, outenc.OD_RAW, 'I'))
+        s.dev._check_abort()
+        time.sleep(1.0 / OUTPUT_HAND_HZ)
+    return samples
+
+
+def _r_output(s):
+    """The output-side encoder (K64, 0x3033,1 = 2): the sensor reads, the
+    ratio and direction, the backlash, and on request the zero and travel
+    arc from a hand move (outenc).  Settings are read at boot: what it
+    writes is saved and takes effect at the next boot."""
+    from . import outenc
+    node = s.dev.node
+    st = outenc.read_status(node)
+    if st is None:
+        return 'no output encoder (0x3033,1 != 2): nothing to do'
+    try:
+        outenc.check_sensor(st)
+    except outenc.OutEncError as exc:
+        raise StepFailed(str(exc))
+    notes = ['{}'.format(outenc.chip_name(st['chip']))]
+    if s.confirm('Output encoder: move the joint {:.0f} output degrees past '
+                 'where it stands and back (PP)?'.format(
+                     outenc.MOVE_DEG * (1 + outenc.PRELOAD_FRACTION)), True):
+        q, backlash = _output_moves(s, st)
+        verdict = outenc.judge_ratio(q)
+        s.rep.check('Output ratio', verdict == 'ok',
+                    'output / motor travel {:+.4f}'.format(q))
+        if verdict == 'ratio':
+            raise StepFailed('output / motor travel {:+.4f}: 0x6091 ({}:{}) '
+                             'does not match the gearing, or the output '
+                             'slipped'.format(q, *st['gear']))
+        if verdict == 'reversed':
+            outenc.write_direction(node, not st['reversed'])
+            s.unsaved = True
+            notes.append('direction reversed (0x3033,12 = {}; next boot)'.format(
+                0 if st['reversed'] else 1))
+        else:
+            notes.append('ratio {:+.4f}'.format(q))
+        window = outenc.suggest_window(backlash)
+        notes.append('backlash {:.0f} ct'.format(abs(backlash)))
+        if st['window'] and st['window'] < window:
+            s.rep.check('Deviation window', False,
+                        '0x3033,14 = {} is under {} (3 x the backlash)'.format(
+                            st['window'], window))
+        elif not st['window']:
+            s.log('output: no deviation check (0x3033,14 = 0); suggested '
+                  'window {} ct plus the compliance at full load'.format(window))
+    if s.confirm('Output encoder: record the zero and travel arc by moving '
+                 'the joint by hand (drive off, {:.0f} s)?'.format(
+                     OUTPUT_HAND_S), False):
+        try:
+            zero, lo, hi = outenc.zero_for_travel(_output_travel(s))
+        except outenc.OutEncError as exc:
+            raise StepFailed(str(exc))
+        outenc.write_zero(node, zero, lo, hi)
+        s.unsaved = True
+        notes.append('zero {} arc {}..{} (next boot)'.format(zero, lo, hi))
+    return ', '.join(notes)
+
+
 def _top_rpm(s):
     """The PP moves' top speed: this session's (p4sysid's speed step), under
     --max-rpm; None leaves it to the drive's 0x6080."""
@@ -1030,6 +1173,8 @@ STEPS = (
     # fold before bias and gain run (_clear_board_corrections).
     Step('slope', 'Board', 'Current-sense slope and fold', _p_slope, _r_slope),
     Step('runout', 'Encoder', 'Encoder runout table', _p_runout, _r_runout),
+    # After the loops (p4sysid's order): the ratio check moves the joint in PP.
+    Step('output', 'Encoder', 'Output encoder (K64)', _p_output, _r_output),
     # Before cogging: its slow spins carry the ff (on any trajectory) and
     # stick and slip without it on a geared motor.
     Step('friction', 'Tune', 'Friction calibration', _p_friction,
@@ -1053,6 +1198,7 @@ NEEDS = {
     'export': ('current_line',),
     'slope': _CAPTURE + ('isense_slope',),
     'runout': _CAPTURE + ('runout',),
+    'output': (),
     'friction': _CAPTURE,
     'cogging': _CAPTURE + ('cogging',),
 }

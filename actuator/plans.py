@@ -47,7 +47,7 @@ from . import prereqs, steps
 
 FINAL = ('save', 'export')
 ACTUATOR = ('encoder', 'bias', 'gain', 'winding')
-EXTENDED = ('slope', 'runout', 'friction', 'cogging')
+EXTENDED = ('slope', 'runout', 'output', 'friction', 'cogging')
 #: Every actuator step: the default, then the extended ones (STEPS order).
 ACTUATOR_ALL = ACTUATOR + EXTENDED
 
@@ -65,6 +65,7 @@ PLANS = {
 #: zero + winding order): the last two are the one winding sweep.
 ALIASES = {'enczero': 'winding', 'ezero': 'winding', 'encoder-test': 'encoder',
            'encdir': 'winding', 'runout-table': 'runout',
+           'output-encoder': 'output', 'outenc': 'output',
            'drag': 'friction', 'friction-ff': 'friction',
            'friction_ff': 'friction',
            'fold': 'slope', 'offset-fold': 'slope',

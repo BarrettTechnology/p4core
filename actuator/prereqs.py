@@ -61,6 +61,9 @@ DEPS = {
     'runout': _d(requires=['poles', 'e_zero', 'isense_gain'],
                  uses=['i_cal', 'enc_filter', 'skip_k'],
                  provides=['runout', 'enc_filter']),
+    # The output encoder's ratio check moves the joint in PP: the loops.
+    'output': _d(requires=['e_zero', 'current_pi', 'vel_gains', 'pos_gains'],
+                 provides=['output_enc']),
     # The drag (J, Tc/B) and the Coulomb ff on its Tc.  After the loops,
     # which the ff's PP moves need.  It changes no gain here; p4sysid's
     # friction step adds the velocity-gain rescale to the drag's J.

@@ -523,7 +523,14 @@ class TestOptionalRows(unittest.TestCase):
             keys = {(int(r.index, 0), int(r.subindex, 0))
                     for r in config_csv.read(paths.template(name))
                     if r.kind == 'entry' and r.index and r.subindex}
-            self.assertTrue(config_csv.OPTIONAL_ROWS <= keys, name)
+            k64 = name.startswith(('P4-16', 'P4-37'))
+            self.assertTrue(config_csv.OPTIONAL_ROWS - config_csv.K64_ROWS
+                            <= keys, name)
+            if k64:
+                self.assertTrue(config_csv.K64_ROWS <= keys, name)
+            else:
+                self.assertFalse(config_csv.K64_ROWS & keys, name)
+            self.assertFalse(config_csv.BOARD_CALIBRATION & keys, name)
 
     def test_load_on_firmware_without_them_is_a_note(self):
         from canopen.sdo.exceptions import SdoAbortedError

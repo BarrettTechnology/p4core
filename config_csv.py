@@ -109,7 +109,9 @@ KT_U16 = (0x3011, 4)
 #: MA735.  That is a note, not an error: the sensor keeps its own setting.
 ENC_FILTER = (0x3013, 6)
 ENC_CHIP = (0x3013, 12)
-ENC_CHIPS = {1: 'MA736', 2: 'MA735'}
+#: K64 with an external motor sensor (0x3033,1 = 1) reports it here too: 3
+#: an MA900B (stm32 52b4985).
+ENC_CHIPS = {1: 'MA736', 2: 'MA735', 3: 'MA900B'}
 
 #: Board calibration -- the per-actuator calibration (p4sysid.plans.ACTUATOR):
 #: the current-sense bias, gain, slope and drive-on offset, electrical zero
@@ -123,7 +125,8 @@ ENC_CHIPS = {1: 'MA736', 2: 'MA735'}
 BOARD_CALIBRATION = frozenset(
     [(0x3008, s) for s in (3, 6, 7, 8)] + [(0x3009, s) for s in (3, 6, 7, 8)] +
     [(0x3011, 1), (0x3011, 2)] + [(0x3027, s) for s in range(1, 10)] +
-    [(0x302E, s) for s in range(1, 16)])
+    [(0x302E, s) for s in range(1, 16)] +
+    [(0x3033, 11), (0x3033, 16), (0x3033, 17)])
 
 #: Rows a template carries that older firmware does not have: the Coulomb
 #: friction feed-forward and the settle ki (stm32 e1b0a4e / cfaea4d), and the
@@ -131,9 +134,17 @@ BOARD_CALIBRATION = frozenset(
 #: torque ff (stm32 2e0a661).  Loaded
 #: onto such firmware, the drive's "no such object" is a note, not an error;
 #: exported from it, the template's value (0, off) is kept.
+#: The external and output-side encoders and the A/B velocity (0x3033,
+#: 0x3036,5, 0x606A; stm32 encoder plan steps 4-6) are K64-only: only the
+#: K64 templates (MODEL_MCU) carry them, and older K64 firmware answers
+#: "no object" for them.
+#: The output zero and travel arc (0x3033,11/16/17) are not among them: they
+#: are where the sensor was mounted on one actuator (BOARD_CALIBRATION).
+K64_ROWS = frozenset([(0x3033, s) for s in (1, 2, 3, 4, 5, 12, 13, 14, 15)] +
+                     [(0x3036, 5), (0x606A, 0)])
 OPTIONAL_ROWS = frozenset([(0x2381, 3), (0x2381, 4),
                            (0x3011, 17), (0x3011, 18),
-                           (0x3013, 14), (0x3013, 15)])
+                           (0x3013, 14), (0x3013, 15)]) | K64_ROWS
 #: SDO aborts that mean the object or sub-index does not exist.
 NO_OBJECT_ABORTS = frozenset([0x06020000, 0x06090011])
 

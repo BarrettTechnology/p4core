@@ -59,7 +59,10 @@ OD_READBACK = (0x3013, 9)
 #: defaults (stm32 f226b61): 1 MA736, 2 MA735, 0 not identified (and K64).
 #: That firmware also refuses the other chip's 0x3013,6 values.
 OD_CHIP = (0x3013, 12)
-CHIPS = {1: 'MA736', 2: 'MA735'}
+#: 3: an external MA900B (K64, 0x3033,1 = 1), whose filter the firmware never
+#: writes (0x3013,6 is left alone; set it with the MPS tools).
+CHIPS = {1: 'MA736', 2: 'MA735', 3: 'MA900B'}
+EXTERNAL = frozenset(['MA900B'])
 #: 1 when the sensor holds 0x3013,6 now (stm32 8cd9119): set at boot, and by a
 #: write of 0x3013,6 in IDLE, which that firmware puts to the sensor at once
 #: and reads back (K64; STM32 with an MA736).  0 when it waits for the next
@@ -272,9 +275,12 @@ def encoder_of(node):
         enc = encoder_for(read_product_code(node))[1]
     except Exception:
         return None
+    chip = read_chip(node)
+    if chip in EXTERNAL:
+        return chip
     if enc != 'MA736':
         return enc
-    return read_chip(node) or refine_encoder(enc, read_running(node))
+    return chip or refine_encoder(enc, read_running(node))
 
 
 def read_filter(node):
@@ -312,8 +318,11 @@ def plan(node):
     except Exception:
         cur, enc = None, None          # firmware without 0x3013,6
     running = read_running(node)
-    if enc == 'MA736':
-        enc = read_chip(node) or refine_encoder(enc, running)
+    chip = read_chip(node) if enc is not None else None
+    if chip in EXTERNAL:
+        enc = chip
+    elif enc == 'MA736':
+        enc = chip or refine_encoder(enc, running)
     out = dict(product_code=code, model=model, encoder=enc, current=cur,
                running=running, target=None, reason=None,
                lag_deg=None, label=None, change=False)
@@ -321,6 +330,12 @@ def plan(node):
         out['reason'] = '{}: 0x3013,6 left at {}'.format(
             'no 0x3013,6' if cur is None else 'encoder of {} not known'.format(
                 model or 'product code {}'.format(code)), _hex(cur))
+        return out
+    if enc in EXTERNAL:
+        out.update(target=cur, running=None,
+                   reason='external {}: the firmware does not write its '
+                          'filter (set it with the MPS tools)'.format(enc),
+                   label='external')
         return out
     if enc in FIXED:
         # Nothing to write, and register 0x0E is not the filter: no read-back.
