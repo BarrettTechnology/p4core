@@ -584,7 +584,7 @@ def _encoder_filter(s):
         s.rep.check('Encoder filter', True, p['reason'])
         return p, 'filter {} (encoder not known)'.format(
             encfilter._hex(p['current']))
-    if p['lag_deg'] is None:      # an external sensor: its filter is not ours
+    if p['lag_deg'] is None:      # an external MagAlpha: its filter is not ours
         s.rep.check('Encoder filter', True, p['reason'])
         return p, 'filter {} ({})'.format(encfilter._hex(p['current']),
                                           p['encoder'])

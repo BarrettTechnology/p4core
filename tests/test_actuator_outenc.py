@@ -152,16 +152,41 @@ class TestMA900B(unittest.TestCase):
                     (0x606A, 0)):
             self.assertIn(row, config_csv.OPTIONAL_ROWS)
 
-    def test_filter_left_alone(self):
-        # A P4-37 (K64, MA702 on board) running an external MA900B.
-        n = Node({(0x1018, 2): 1323, (0x3013, 6): 0x40, (0x3013, 12): 3,
-                  (0x3013, 9): 0})
+    def test_filter_chosen(self):
+        # A P4-37 (K64, MA702 on board) running an external MA900B that
+        # holds its default FW 8.
+        n = Node({(0x1018, 2): 1323, (0x3013, 6): 0, (0x3013, 12): 3,
+                  (0x3013, 9): 0x80})
         p = encfilter.plan(n)
         self.assertEqual('MA900B', p['encoder'])
-        self.assertEqual(0x40, p['target'])
-        self.assertFalse(p['change'])
-        self.assertIsNone(p['lag_deg'])
+        self.assertEqual(0x90, p['target'])      # FW 9, 512 us
+        self.assertTrue(p['change'])
+        self.assertEqual(0x80, p['running'])
+        self.assertLess(p['lag_deg'], encfilter.LAG_BUDGET_DEG)
         self.assertEqual('MA900B', encfilter.encoder_of(n))
+        # Even when the product code is not known.
+        n = Node({(0x1018, 2): 1, (0x3013, 6): 0x90, (0x3013, 12): 3,
+                  (0x3013, 9): 0x90})
+        p = encfilter.plan(n)
+        self.assertEqual((0x90, False), (p['target'], p['change']))
+
+    def test_settings_and_model(self):
+        table = encfilter.ENCODERS['MA900B']
+        self.assertEqual(set(fw << 4 for fw in range(1, 16)), set(table))
+        self.assertNotIn(0, table)               # 0 = leave the sensor's own
+        fn, zeta = encfilter.tracking_model('MA900B', 0x90, {})
+        self.assertEqual(int(round(1e6 / (2 * 3.141592653589793 * 512))), fn)
+        self.assertEqual(1000, zeta)
+        self.assertEqual((0, 0), encfilter.tracking_model('MA900B', 0, {}))
+
+    def test_external_magalpha_left_alone(self):
+        # An external MA736 (0x3033,1 = 1): identified, never written.
+        n = Node({(0x1018, 2): 1323, (0x3013, 6): 0x40, (0x3013, 12): 1,
+                  (0x3013, 9): 0, (0x3033, 1): 1})
+        p = encfilter.plan(n)
+        self.assertEqual('MA736', p['encoder'])
+        self.assertEqual((0x40, False, None), (p['target'], p['change'],
+                                               p['lag_deg']))
 
     def test_onboard_unchanged(self):
         n = Node({(0x1018, 2): 1323, (0x3013, 6): 0x40, (0x3013, 9): 0})

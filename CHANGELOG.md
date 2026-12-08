@@ -22,7 +22,7 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 - The step is hidden where the firmware has no 0x3033 (STM32, 4.3.x): `firmware` feature `output_encoder`, probed on every firmware.
 
 ### Changed
-- Chip code 3 is an external MA900B (`config_csv.ENC_CHIPS`, `encfilter.CHIPS`). The encoder filter step leaves its 0x3013,6 alone: the firmware never writes the filter of an external sensor.
+- Chip code 3 is an external MA900B (`config_csv.ENC_CHIPS`, `encfilter.CHIPS`). Its filter is 0x3013,6, as for the MA736 (stm32 38a1541: FILT 0x11, FW << 4, tau = 2^FW us). The `encoder` step chooses it by the same lag budget (FW 9, 512 us) and applies it live in IDLE; `tracking_model` gives its datasheet model. The step leaves an external MagAlpha (0x3033,1 = 1) alone, because the firmware never writes one.
 
 ## [0.1.5] - 2026-12-03
 

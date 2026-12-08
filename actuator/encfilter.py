@@ -36,6 +36,15 @@ most of it), so the filter never sets the step response.
                  equal nibbles.  Its register writes go to the sensor's
                  NVM (1000 cycles), so firmware writes only a changed
                  value.  5 degrees at 100 Hz gives 0x66 (512 us).
+  MA900B         an external motor sensor (K64, 0x3033,1 = 1; 0x3013,12 = 3),
+  (external)     whatever the board.  FILT [3:0] FW, tau = 2**FW us, FW
+                 1..15 (datasheet Rev. 0.8 Table 16), default 8 (256 us):
+                 with SFEN/LAGCEN at their defaults the same lag-cancelling
+                 type-2 filter as the MA736.  0x3013,6 carries it as the
+                 MA736's, FW << 4 (stm32 38a1541): written at boot and live
+                 in IDLE, read back in 0x3013,9 [7:0].  Its registers are
+                 volatile, so the firmware writes it every boot; no NVM wear.
+                 5 degrees at 100 Hz gives FW 9 (512 us).
   MA702 (P4-37)  the same filter but fixed: no register 0x0E, fCUTOFF 390
                  Hz, tau = 0.38 / fCUTOFF = 974 us.  0x3013,6 is left as
                  it is; the model still goes to 0x3027,8-9.
@@ -59,10 +68,16 @@ OD_READBACK = (0x3013, 9)
 #: defaults (stm32 f226b61): 1 MA736, 2 MA735, 0 not identified (and K64).
 #: That firmware also refuses the other chip's 0x3013,6 values.
 OD_CHIP = (0x3013, 12)
-#: 3: an external MA900B (K64, 0x3033,1 = 1), whose filter the firmware never
-#: writes (0x3013,6 is left alone; set it with the MPS tools).
+#: 3: an external MA900B (K64, 0x3033,1 = 1); its filter is 0x3013,6 too
+#: (stm32 38a1541).
 CHIPS = {1: 'MA736', 2: 'MA735', 3: 'MA900B'}
+#: Chips that are external whatever the product code says: the motor sensor is
+#: this one, not the board's.
 EXTERNAL = frozenset(['MA900B'])
+#: 0x3033,1 = 1: an external motor sensor.  An external MagAlpha (0x3013,12 =
+#: 1 or 2) is identified but never written by the firmware: left alone.
+OD_SOURCE = (0x3033, 1)
+SOURCE_EXTERNAL = 1
 #: 1 when the sensor holds 0x3013,6 now (stm32 8cd9119): set at boot, and by a
 #: write of 0x3013,6 in IDLE, which that firmware puts to the sensor at once
 #: and reads back (K64; STM32 with an MA736).  0 when it waits for the next
@@ -147,10 +162,18 @@ def _ma735_settings():
         v, ma735_tau_us(v))) for v in MA735_VALUES}
 
 
+def _ma900b_settings():
+    # FW 0 (filter off) is not offered: 0x3013,6 = 0 means "leave it".
+    return {fw << 4: _type2(float(2 ** fw),
+                            'FW {} (tau {} us)'.format(fw, 2 ** fw))
+            for fw in range(1, 16)}
+
+
 ENCODERS = {
     'MA782': _ma782_settings(),
     'MA736': _ma736_settings(),
     'MA735': _ma735_settings(),
+    'MA900B': _ma900b_settings(),
 }
 
 #: Sensors whose filter is not adjustable: the model, nothing to write.
@@ -214,7 +237,7 @@ def spread_limit(encoder, value, floor):
 def tracking_model(encoder, value, models):
     """0x3027,8-9 (fn Hz, zeta x 1000) for *value*.  *models* is
     encoder.FILTER_MODELS (fitted MA736 settings); other MA736 settings,
-    the MA735 and the MA702 come from the datasheet; an MA782 (first-order) has none.  An
+    the MA735, the MA900B and the MA702 come from the datasheet; an MA782 (first-order) has none.  An
     unknown encoder gets the fitted model only."""
     if encoder in FIXED:
         s = FIXED[encoder]
@@ -224,8 +247,8 @@ def tracking_model(encoder, value, models):
         s = ENCODERS['MA736'].get(value)
         if s is None:
             return (0, 0)
-    elif encoder == 'MA735':
-        s = ENCODERS['MA735'].get(value)
+    elif encoder in ('MA735', 'MA900B'):
+        s = ENCODERS[encoder].get(value)
         if s is None:
             return (0, 0)
     elif encoder is None:
@@ -256,6 +279,14 @@ def refine_encoder(enc, running):
     if enc == 'MA736' and is_ma735_value(running):
         return 'MA735'
     return enc
+
+
+def external_source(node):
+    """True when the motor sensor is an external one (0x3033,1 = 1, K64)."""
+    try:
+        return node.sdo.upload(*OD_SOURCE)[0] == SOURCE_EXTERNAL
+    except Exception:
+        return False
 
 
 def read_chip(node):
@@ -318,9 +349,11 @@ def plan(node):
     except Exception:
         cur, enc = None, None          # firmware without 0x3013,6
     running = read_running(node)
-    chip = read_chip(node) if enc is not None else None
-    if chip in EXTERNAL:
-        enc = chip
+    chip = read_chip(node) if cur is not None else None
+    ext_magalpha = (chip is not None and chip not in EXTERNAL
+                    and external_source(node))
+    if chip in EXTERNAL or ext_magalpha:
+        enc = chip                     # the external sensor, not the board's
     elif enc == 'MA736':
         enc = chip or refine_encoder(enc, running)
     out = dict(product_code=code, model=model, encoder=enc, current=cur,
@@ -331,11 +364,10 @@ def plan(node):
             'no 0x3013,6' if cur is None else 'encoder of {} not known'.format(
                 model or 'product code {}'.format(code)), _hex(cur))
         return out
-    if enc in EXTERNAL:
+    if ext_magalpha:
         out.update(target=cur, running=None,
                    reason='external {}: the firmware does not write its '
-                          'filter (set it with the MPS tools)'.format(enc),
-                   label='external')
+                          'filter'.format(enc), label='external')
         return out
     if enc in FIXED:
         # Nothing to write, and register 0x0E is not the filter: no read-back.
