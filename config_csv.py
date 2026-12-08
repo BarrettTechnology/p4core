@@ -134,14 +134,14 @@ BOARD_CALIBRATION = frozenset(
 #: torque ff (stm32 2e0a661).  Loaded
 #: onto such firmware, the drive's "no such object" is a note, not an error;
 #: exported from it, the template's value (0, off) is kept.
-#: The external and output-side encoders and the A/B velocity (0x3033,
-#: 0x3036,5, 0x606A; stm32 encoder plan steps 4-6) are K64-only: only the
+#: The external and output-side encoders and the A/B cross-check (0x3033,
+#: 0x3036,5; stm32 encoder plan steps 4-6) are K64-only: only the
 #: K64 templates (MODEL_MCU) carry them, and older K64 firmware answers
 #: "no object" for them.
 #: The output zero and travel arc (0x3033,11/16/17) are not among them: they
 #: are where the sensor was mounted on one actuator (BOARD_CALIBRATION).
 K64_ROWS = frozenset([(0x3033, s) for s in (1, 2, 3, 4, 5, 12, 13, 14, 15)] +
-                     [(0x3036, 5), (0x606A, 0)])
+                     [(0x3036, 5)])
 OPTIONAL_ROWS = frozenset([(0x2381, 3), (0x2381, 4),
                            (0x3011, 17), (0x3011, 18),
                            (0x3013, 14), (0x3013, 15)]) | K64_ROWS

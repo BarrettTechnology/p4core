@@ -44,13 +44,12 @@ OD_FAULT = (0x3033, 19)
 OD_CHIP = (0x3033, 20)
 OD_POSITION = (0x60E4, 1)
 OD_GEAR = ((0x6091, 1), (0x6091, 2))   # motor revs, shaft revs
-#: The on-board A/B velocity (step 6): the source and the cross-check window.
-OD_VEL_SOURCE = (0x606A, 0)
+#: The A/B count's cross-check (step 6; its velocity 0x6069 is monitoring
+#: only, the loops always take the SPI observer's).
 OD_AB_WINDOW = (0x3036, 5)
 OD_AB_DEV = (0x3036, 6)
 
 SOURCE_ONBOARD, SOURCE_EXTERNAL, SOURCE_OUTPUT = 0, 1, 2
-VEL_SOURCE_AB = 0x8000
 
 #: 0x3033,20: the sensor the boot probe found; +0x80 for the multi-turn frame.
 OUTPUT_CHIPS = {4: 'RAIK045', 5: 'RAIK060'}
@@ -229,10 +228,9 @@ def read_settled(node, samples=10):
 
 
 def ab_status(node):
-    """The on-board A/B velocity's settings (K64, step 6), or None."""
+    """The A/B cross-check's window and deviation (K64, step 6), or None."""
     try:
-        return dict(selected=_up(node, OD_VEL_SOURCE, 'H') == VEL_SOURCE_AB,
-                    window=_up(node, OD_AB_WINDOW, 'H'),
+        return dict(window=_up(node, OD_AB_WINDOW, 'H'),
                     deviation=_up(node, OD_AB_DEV, 'i'))
     except Exception:
         return None

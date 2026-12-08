@@ -148,9 +148,9 @@ class TestMA900B(unittest.TestCase):
         self.assertEqual('MA900B', config_csv.ENC_CHIPS[3])
         self.assertEqual('MA900B', encfilter.CHIPS[3])
         self.assertIn((0x3033, 11), config_csv.BOARD_CALIBRATION)
-        for row in ((0x3033, 1), (0x3033, 12), (0x3033, 15), (0x3036, 5),
-                    (0x606A, 0)):
+        for row in ((0x3033, 1), (0x3033, 12), (0x3033, 15), (0x3036, 5)):
             self.assertIn(row, config_csv.OPTIONAL_ROWS)
+        self.assertNotIn((0x606A, 0), config_csv.OPTIONAL_ROWS)
 
     def test_filter_chosen(self):
         # A P4-37 (K64, MA702 on board) running an external MA900B that

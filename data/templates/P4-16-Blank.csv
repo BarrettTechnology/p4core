@@ -199,6 +199,5 @@ Output encoder blend corner (0.01 Hz),,0x3033,13,UNSIGNED16,0 # 0 = boot alignme
 Output encoder deviation window (cts),,0x3033,14,UNSIGNED32,0 # 0 = no deviation fault
 Output encoder deviation time (ms),,0x3033,15,UNSIGNED16,0
 A/B cross-check window (cts),,0x3036,5,UNSIGNED16,0 # 0 = off
-Velocity sensor selection code,,0x606A,0,UNSIGNED16,0 # 0 SPI observer; 0x8000 the on-board A/B count
 
 User polarity (0xC0 inverts),,0x607E,0,UNSIGNED8,0x00

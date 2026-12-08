@@ -16,7 +16,7 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
     - It measures the backlash and suggests a deviation window.
     - On request, it records the zero and travel arc from a hand move with the drive off.
   - The firmware reads these settings at boot, so a change takes effect after the next boot.
-- The NV backup list has the output-encoder rows (0x3033,11-17), the A/B cross-check window (0x3036,5) and the velocity source (0x606A).
+- The NV backup list has the output-encoder rows (0x3033,11-17) and the A/B cross-check window (0x3036,5). There is no velocity-source row: velocity is always the SPI observer's (0x606A was removed, stm32 encoder plan step 6).
 - K64 templates (P4-16, P4-37, P4-37-1323) carry the external-encoder, output-encoder and A/B rows (`config_csv.K64_ROWS`). They are `OPTIONAL_ROWS`, so older K64 firmware gets a note, not an error.
 - The output zero and travel arc (0x3033,11/16/17) are `BOARD_CALIBRATION`: no template carries them.
 - The step is hidden where the firmware has no 0x3033 (STM32, 4.3.x): `firmware` feature `output_encoder`, probed on every firmware.
