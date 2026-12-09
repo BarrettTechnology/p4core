@@ -1,0 +1,2 @@
+# EDS files are CRLF, byte for byte: never convert them (tests/test_eds_crlf.py)
+*.eds -text
