@@ -275,6 +275,20 @@ class TestPlan(unittest.TestCase):
         self.assertEqual('MA735', encfilter.encoder_of(
             Node(5755, 0x77, readback=0x77, chip=0)))
 
+    def test_p416_rev3_ma735_from_the_firmware(self):
+        # P4-16 rev 3 (2026-12-10): same product code as the MA782 boards,
+        # but the firmware identifies its MA735 (0x3013,12 = 2).  The MA782
+        # setting must not be written (the firmware refuses it, 0x06090030).
+        p = encfilter.plan(Node(5707, 0x66, readback=0x66, chip=2))
+        self.assertEqual((p['model'], p['encoder']), ('P4-16', 'MA735'))
+        self.assertEqual(p['target'], 0x66)
+        self.assertFalse(p['change'])
+        self.assertEqual('MA735', encfilter.encoder_of(
+            Node(5707, 0x77, readback=0x77, chip=2)))
+        # Not identified (an MA782): the product code, as before.
+        self.assertEqual('MA782', encfilter.encoder_of(
+            Node(5707, 0x70, readback=0x70, chip=0)))
+
     def test_ma735_value_only_on_an_ma736_board(self):
         # A K64 MA782 read-back never turns into an MA735.
         self.assertEqual('MA782', encfilter.encoder_of(

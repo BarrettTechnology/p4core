@@ -103,6 +103,7 @@ SPREAD_MARGIN = 2.0
 #   P4-42   5755       MA736     4 (BO4523 HFM)
 #
 #   P4-42   5755       MA735     8 (from 2026-10-21; same product code)
+#   P4-16   5707       MA735     127 (rev 3, 2026-12-10; same product code)
 #
 # Datasheets: ~/code/stm32/docs/MA702GQ-Z.pdf, MA735GGU.pdf, MA736GGU.pdf,
 # MA782GGU-Z.pdf.
@@ -307,11 +308,11 @@ def encoder_of(node):
     except Exception:
         return None
     chip = read_chip(node)
-    if chip in EXTERNAL:
-        return chip
+    if chip:
+        return chip                    # identified at boot: beats the product code
     if enc != 'MA736':
         return enc
-    return chip or refine_encoder(enc, read_running(node))
+    return refine_encoder(enc, read_running(node))
 
 
 def read_filter(node):
@@ -352,10 +353,13 @@ def plan(node):
     chip = read_chip(node) if cur is not None else None
     ext_magalpha = (chip is not None and chip not in EXTERNAL
                     and external_source(node))
-    if chip in EXTERNAL or ext_magalpha:
-        enc = chip                     # the external sensor, not the board's
+    if chip:
+        # The sensor identified at boot: the external one, or the board's,
+        # whatever the product code says (a P4-16 rev 3 has an MA735, not
+        # the MA782 of earlier P4-16s; P4-42s from 2026-10 likewise).
+        enc = chip
     elif enc == 'MA736':
-        enc = chip or refine_encoder(enc, running)
+        enc = refine_encoder(enc, running)
     out = dict(product_code=code, model=model, encoder=enc, current=cur,
                running=running, target=None, reason=None,
                lag_deg=None, label=None, change=False)
