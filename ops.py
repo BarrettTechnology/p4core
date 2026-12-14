@@ -299,7 +299,14 @@ def load_config(session, node_id, path, reporter=None, save=True,
         session.save_all(node)
     if reboot:
         reporter.status('Rebooting...')
-        session.reset_node(node_id)
+        node = session.reset_node(node_id)
+        if save and result.after_reboot:
+            # The encoder source changed at this boot: its filter now takes.
+            if config_csv.apply_after_reboot(node, result, reporter):
+                reporter.status('Saving to NVM...')
+                session.save_all(node)
+                reporter.status('Rebooting...')
+                session.reset_node(node_id)
     return result
 
 
@@ -423,6 +430,12 @@ def wipe_node(node, reboot, reporter=None, backup=None, template=True,
         reporter.sleep(1.0)
         reporter.status('Rebooting...')
         node = reboot()
+        if loaded.after_reboot and config_csv.apply_after_reboot(node, loaded, reporter):
+            reporter.status('Saving to NVM...')
+            nvsave.save_settings(node)
+            reporter.sleep(1.0)
+            reporter.status('Rebooting...')
+            node = reboot()
 
     changed = [key for key, value in before.items()
                if node.sdo.upload(*key) != value]

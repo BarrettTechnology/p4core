@@ -112,6 +112,11 @@ ENC_CHIP = (0x3013, 12)
 #: K64 with an external motor sensor (0x3033,1 = 1) reports it here too: 3
 #: an MA900B (stm32 52b4985).
 ENC_CHIPS = {1: 'MA736', 2: 'MA735', 3: 'MA900B'}
+#: The motor sensor source (K64): 0 on-board, 1 external.  Read at boot, as is
+#: the chip 0x3013,6 is checked against, so a CSV that changes the source has
+#: its filter refused (the boot's chip) and written again after the reboot
+#: (apply_after_reboot): an ECX CSV's MA900B 0x90 against an on-board MA735.
+ENC_SOURCE = (0x3033, 1)
 
 #: Board calibration -- the per-actuator calibration (p4sysid.plans.ACTUATOR):
 #: the current-sense bias, gain, slope and drive-on offset, electrical zero
@@ -494,6 +499,9 @@ class ApplyResult:
     def __init__(self):
         self.written = 0
         self.errors = []        # 'line N: ...' strings
+        #: (index, sub, data, where, value) refused now that only take after a
+        #: reboot: apply_after_reboot() writes them (Save.All after).
+        self.after_reboot = []
 
     @property
     def ok(self):
@@ -550,6 +558,7 @@ def apply(node, rows, node_id=None, reporter=None):
         reporter.note('This CSV is for firmware 4.3.x: Rt and Lt are converted to '
                       'mOhm/uH (x10); the encoder lag factor and velocity gain '
                       'factor rows are not written')
+    source_change = _encoder_source_change(node, entries, node_id)
     factor, why = torque_unit_factor(node, entries, node_id)
     rated_fw = why != 'older firmware: 0x6076 is written as the base'
     if factor is not None:
@@ -644,6 +653,13 @@ def apply(node, rows, node_id=None, reporter=None):
                                       'skipped'.format(where, index, sub, row.comment))
                         continue
                     if (index, sub) == ENC_FILTER and exc.code == 0x06090030:
+                        if source_change:
+                            result.after_reboot.append((index, sub, data, where, value))
+                            reporter.note('{}: encoder filter {} waits for the reboot: this '
+                                          'CSV changes the encoder source (0x3033,1 {} -> {}), '
+                                          'which takes effect at boot'.format(
+                                              where, value, *source_change))
+                            continue
                         try:
                             chip = ENC_CHIPS.get(node.sdo.upload(*ENC_CHIP)[0])
                         except (SdoAbortedError, SdoCommunicationError):
@@ -664,6 +680,59 @@ def apply(node, rows, node_id=None, reporter=None):
     for error in result.errors:
         reporter.warn(error)
     return result
+
+
+def _encoder_source_change(node, entries, node_id=None):
+    """(running, csv) if the CSV's 0x3033,1 row differs from the puck's
+    value before the load (the boot's source), else None."""
+    want = None
+    for r in entries:
+        try:
+            if not r.command and (int(r.index, 0), int(r.subindex, 0)) == ENC_SOURCE:
+                want = encode(r.datatype, r.data, node_id)[1]
+        except (TypeError, ValueError, IndexError):
+            pass
+    if want is None:
+        return None
+    try:
+        have = node.sdo.upload(*ENC_SOURCE)[0]
+    except (SdoAbortedError, SdoCommunicationError):
+        return None
+    return (have, want) if have != want else None
+
+
+def apply_after_reboot(node, result, reporter=None):
+    """Write the rows *result* (an ApplyResult) held for after the reboot:
+    the encoder filter of a CSV that changed the encoder source.  The caller
+    saves after.  Returns the number written; failures go to result.errors."""
+    reporter = reporter or Reporter()
+    written = 0
+    for index, sub, data, where, value in result.after_reboot:
+        try:
+            node.sdo.download(index, sub, data)
+            written += 1
+            result.written += 1
+            reporter.note('{}: encoder filter {} written after the reboot'.format(where, value))
+        except SdoAbortedError as exc:
+            chip = None
+            if exc.code == 0x06090030:
+                try:
+                    chip = ENC_CHIPS.get(node.sdo.upload(*ENC_CHIP)[0])
+                except (SdoAbortedError, SdoCommunicationError):
+                    pass
+            if chip:
+                reporter.note('{}: encoder filter {} is not an {} value: refused, the '
+                              'sensor keeps its own setting (0x3013,6)'.format(where, value, chip))
+            else:
+                result.errors.append('{}: SDO abort 0x{:08X} on 0x{:04X},{} after the reboot'
+                                     .format(where, exc.code, index, sub))
+                reporter.warn(result.errors[-1])
+        except SdoCommunicationError:
+            result.errors.append('{}: no SDO response (0x{:04X},{}) after the reboot'
+                                 .format(where, index, sub))
+            reporter.warn(result.errors[-1])
+    result.after_reboot = []
+    return written
 
 
 class ConfigError(ValueError):

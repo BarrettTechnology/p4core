@@ -112,6 +112,43 @@ class TestApply(unittest.TestCase):
         self.assertTrue(result.ok, result.errors)
         self.assertTrue(any('MA735' in t for t in rep.texts('note')))
 
+    def test_encoder_source_change_holds_the_filter_for_the_reboot(self):
+        """An ECX CSV (external MA900B, filter 0x90) on a puck that booted on
+        its on-board MA735: the boot's chip refuses 0x90, so it is held, and
+        written once the reboot has switched the sensor."""
+        from canopen.sdo.exceptions import SdoAbortedError
+        node = FakeNode(5, {(0x3013, 12): 2, (0x3033, 1): b'\x00'})
+
+        def refuse_unless_ma900b(value):
+            if node.values[(0x3013, 12)] != 3:
+                raise SdoAbortedError(0x06090030)
+        node.write_hooks[(0x3013, 6)] = refuse_unless_ma900b
+        rep = RecordingReporter()
+        result = config_csv.apply(node, rows(
+            'Encoder H/W filter,,0x3013,6,UNSIGNED8,0x90\n'
+            'External encoder source,,0x3033,1,UNSIGNED8,1'), reporter=rep)
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(len(result.after_reboot), 1)
+        self.assertTrue(any('waits for the reboot' in t for t in rep.texts('note')))
+        node.values[(0x3013, 12)] = 3                 # the reboot: the MA900B is the sensor
+        self.assertEqual(config_csv.apply_after_reboot(node, result, rep), 1)
+        self.assertEqual(node.values[(0x3013, 6)], 0x90)
+        self.assertEqual(result.after_reboot, [])
+        self.assertTrue(result.ok, result.errors)
+
+    def test_same_encoder_source_refusal_is_still_a_note(self):
+        from canopen.sdo.exceptions import SdoAbortedError
+        node = FakeNode(5, {(0x3013, 12): 2, (0x3033, 1): b'\x01'})
+
+        def refuse(value):
+            raise SdoAbortedError(0x06090030)
+        node.write_hooks[(0x3013, 6)] = refuse
+        result = config_csv.apply(node, rows(
+            'Encoder H/W filter,,0x3013,6,UNSIGNED8,0x90\n'
+            'External encoder source,,0x3033,1,UNSIGNED8,1'))
+        self.assertTrue(result.ok, result.errors)
+        self.assertEqual(result.after_reboot, [])
+
     def test_encoder_filter_abort_without_a_chip_stays_an_error(self):
         from canopen.sdo.exceptions import SdoAbortedError
         node = FakeNode(5)

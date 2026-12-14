@@ -325,16 +325,32 @@ class Jobs(unittest.TestCase):
         session = mock.Mock()
         session.reset_node.side_effect = lambda *a, **k: calls.append(('reset', k)) or 'node'
         session.save_all.side_effect = lambda n: calls.append(('save_all', n))
-        result = mock.Mock(written=1, errors=[])
+        result = mock.Mock(written=1, errors=[], after_reboot=[])
         with mock.patch.object(config_csv, 'load', side_effect=lambda *a, **k: (
                 calls.append(('load', a[0])), result)[1]):
             ops.load_config(session, 5, 'x.csv')
         self.assertEqual(calls, [('reset', {'reselect': False}), ('load', 'node'),
                                  ('save_all', 'node'), ('reset', {})])
 
+    def test_a_filter_held_for_the_reboot_is_written_and_saved_after_it(self):
+        """A CSV that changes the encoder source (0x3033,1): its filter takes
+        only after the boot that switches the sensor, then is saved."""
+        calls = []
+        session = mock.Mock()
+        session.reset_node.side_effect = lambda *a, **k: calls.append(('reset', k)) or 'node'
+        session.save_all.side_effect = lambda n: calls.append(('save_all', n))
+        result = config_csv.ApplyResult()
+        result.after_reboot.append((0x3013, 6, b'\x90', 'line 159', 0x90))
+        with mock.patch.object(config_csv, 'load', return_value=result), \
+                mock.patch.object(config_csv, 'apply_after_reboot', side_effect=lambda n, r, rep: (
+                    calls.append(('after_reboot', n)), 1)[1]):
+            ops.load_config(session, 5, 'x.csv')
+        self.assertEqual(calls, [('reset', {'reselect': False}), ('save_all', 'node'), ('reset', {}),
+                                 ('after_reboot', 'node'), ('save_all', 'node'), ('reset', {})])
+
     def test_a_ram_only_load_does_not_reboot(self):
         session = mock.Mock()
-        with mock.patch.object(config_csv, 'load', return_value=mock.Mock(written=1, errors=[])):
+        with mock.patch.object(config_csv, 'load', return_value=mock.Mock(written=1, errors=[], after_reboot=[])):
             ops.load_config(session, 5, 'x.csv', save=False, reboot=False)
         session.reset_node.assert_not_called()
         session.save_all.assert_not_called()
