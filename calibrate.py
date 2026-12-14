@@ -40,9 +40,10 @@ GAIN_NOMINAL = 4096
 BIAS_MIDPOINT = 2048        # ADC counts
 #: The firmware's current-sense window (stm32 app/mode_switch.h): outside it,
 #: every closed-loop mode and R/L injection is refused, and a running one
-#: faults.  Bias +-100 ADC counts about mid-scale, gain factor +-200 about 1.0.
+#: faults.  Bias +-100 ADC counts about mid-scale, gain factor +-410 (10 %)
+#: about 1.0 (3686-4506; P4-16 rev 3 beta calibrates ~3845 and controls well).
 BIAS_WINDOW_COUNTS = 100
-GAIN_WINDOW = 200
+GAIN_WINDOW = 410
 BIAS_TOLERANCE = BIAS_WINDOW_COUNTS / float(BIAS_MIDPOINT)
 GAIN_TOLERANCE = GAIN_WINDOW / float(GAIN_NOMINAL)
 ENCODER_MAX_JITTER = 8      # counts over a second at rest

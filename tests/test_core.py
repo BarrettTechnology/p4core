@@ -299,8 +299,10 @@ class TestCalibrateMenuSettings(unittest.TestCase):
         puck.set('Alpha', 'Bias', 2048 * 16)
         puck.set('Beta', 'Bias', (2048 + 100) * 16)
         puck.set('Alpha', 'Gainfactor', 4096)
-        puck.set('Beta', 'Gainfactor', 4096 + 200)
+        puck.set('Beta', 'Gainfactor', 4096 + 410)
         self.assertEqual(calibrate.isense_window(puck), (True, []))
+        puck.set('Beta', 'Gainfactor', 4096 - 411)
+        self.assertFalse(calibrate.isense_window(puck)[0])
         puck.set('Beta', 'Gainfactor', 0)          # an erased board
         ok, problems = calibrate.isense_window(puck)
         self.assertFalse(ok)
