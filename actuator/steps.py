@@ -221,8 +221,15 @@ class Session:
 
     def __init__(self, dev, limits=None, reboot=None, skip_k=(), geared=False,
                  max_vel_hz=None, delta=None, log=None, export_path=None,
-                 autosave=True, confirm=None):
+                 autosave=True, confirm=None, tune_encoder_filter=True,
+                 fold=True):
         self.dev = dev
+        # tune_encoder_filter False: the encoder step leaves 0x3013,6 as the
+        # configuration set it and only tests the encoder at rest.  fold
+        # False: the slope step measures the slope and folds nothing into
+        # the drive-gated offset register (Puck Utility, P4 Checkout).
+        self.tune_encoder_filter = tune_encoder_filter
+        self.fold = fold
         self.confirm = confirm or (lambda question, default=False: default)
         self.autosave = autosave
         self.export_path = export_path
@@ -644,10 +651,17 @@ def _r_encoder(s):
         r = enctest.test_encoder(s.dev.node, rep, limit=ENCODER_MAX_JITTER)
         return 'spread {} ct (limit {}; filter not checked on firmware {})'.format(
             r['spread'], ENCODER_MAX_JITTER, firmware.detect(s.dev.node).text)
-    p, fnote = _encoder_filter(s)
+    if getattr(s, 'tune_encoder_filter', True):
+        p, fnote = _encoder_filter(s)
+        value = p['target']
+    else:
+        p = encfilter.plan(s.dev.node)
+        value = p['current']
+        fnote = 'filter {} (as configured; not tuned)'.format(
+            encfilter._hex(value))
+        s.rep.check('Encoder filter', True, fnote)
     s.ctx['encoder_filter'] = p
-    limit = encfilter.spread_limit(p['encoder'], p['target'],
-                                   ENCODER_MAX_JITTER)
+    limit = encfilter.spread_limit(p['encoder'], value, ENCODER_MAX_JITTER)
     r = enctest.test_encoder(s.dev.node, rep, limit=limit)
     return '{}, spread {} ct (limit {})'.format(fnote, r['spread'], limit)
 
@@ -768,6 +782,8 @@ def _r_slope(s):
     detail = _slope_sweep(s)
     if s.ctx['slope'].get('skipped'):
         return detail + '; fold not run'
+    if not getattr(s, 'fold', True):
+        return detail + '; fold skipped'
     return '{}; {}'.format(detail, _fold_offset(s))
 
 
