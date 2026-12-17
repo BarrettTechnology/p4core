@@ -7,6 +7,10 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-17
+
+The p4core that puckutility 1.4.6 bundles (7df7440), with this version number.
+
 ### Added
 - K64 external and output-side encoders (stm32 encoder plan step 7):
   - `actuator.outenc` reads and sets the output encoder (0x3033,1 = 2: RAIK045 / RAIK060 on the output shaft).
@@ -20,10 +24,16 @@ app pins the version that has what it uses (puckutility 1.4.3: `>=0.1.2`).
 - K64 templates (P4-16, P4-37, P4-37-1323) carry the external-encoder, output-encoder and A/B rows (`config_csv.K64_ROWS`). They are `OPTIONAL_ROWS`, so older K64 firmware gets a note, not an error.
 - The output zero and travel arc (0x3033,11/16/17) are `BOARD_CALIBRATION`: no template carries them.
 - The step is hidden where the firmware has no 0x3033 (STM32, 4.3.x): `firmware` feature `output_encoder`, probed on every firmware.
+- `Session(tune_encoder_filter=False)`: the encoder step leaves 0x3013,6 as the configuration set it and tests the encoder at rest against that filter's limit. `Session(fold=False)`: the slope step measures the slope and folds nothing into the drive-gated offset register. Both default on; Puck Utility 1.4.6 and P4 Checkout turn both off.
 
 ### Changed
 - Every EDS in `data/` is CRLF (`flashloader.eds` was LF). `tests/test_eds_crlf.py` enforces it, and `.gitattributes` marks `*.eds -text` so git never converts them.
 - Chip code 3 is an external MA900B (`config_csv.ENC_CHIPS`, `encfilter.CHIPS`). Its filter is 0x3013,6, as for the MA736 (stm32 38a1541: FILT 0x11, FW << 4, tau = 2^FW us). The `encoder` step chooses it by the same lag budget (FW 9, 512 us) and applies it live in IDLE; `tracking_model` gives its datasheet model. The step leaves an external MagAlpha (0x3033,1 = 1) alone, because the firmware never writes one.
+
+### Fixed
+- The encoder filter step uses the chip the firmware identified (0x3013,12) for every model, not only MA736 boards. A P4-16 rev 3 keeps product code 5707 but has an MA735, so the step wrote the MA782's 0x70 and the firmware refused it (SDO abort 0x06090030). Unidentified boards still go by the product code.
+- The current-sense gain window is 4096 ±410 (±10 %), matching firmware 5.1.1's `ISENSE_GAIN_TOL`. A P4-16 rev 3 calibrates its beta channel at about 3845, which ±200 refused.
+- Config load: when a CSV changes the encoder source (0x3033,1), its encoder filter row (0x3013,6) is written after the reboot, then saved with a second reboot. The firmware checks the filter against the chip it found at boot, so an ECX CSV (external MA900B, 0x90) loaded onto a puck that booted on its MA735 had the filter refused and the MA900B ran on 0x66.
 
 ## [0.1.5] - 2026-12-03
 
